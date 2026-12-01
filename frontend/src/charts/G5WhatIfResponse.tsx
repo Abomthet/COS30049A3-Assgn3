@@ -9,6 +9,7 @@ import { StatBlock } from '../components/StatBlock';
 import { snapshotCaption } from './caption';
 import type { Figure, FigureContext } from './chartFigure';
 import type { ChartTable } from './chartTable';
+import { withAlpha } from './chartTheme';
 import { PlotlyChart, type KeyboardStops } from './PlotlyChart';
 
 // G5, what-if response (plan section 9): the score a method gives as the amount grows, on a log
@@ -58,14 +59,25 @@ function buildFigure(line: CurveLine, curve: WhatIfCurve, methodName: string, ma
     name: `${methodName} score`,
     x: amounts,
     y: line.scores,
-    line: { color: palette.ordinary, width: 2 },
-    // A flagged amount is an orange triangle and the others blue circles, so the legend and the shape say so as well as the colour.
-    marker: { symbol: line.flags.map((f) => (f ? 'triangle-up' : 'circle')), color: line.flags.map((f) => (f ? palette.unusual : palette.ordinary)), size: 7 },
+    line: { color: palette.ordinary, width: 2.5 },
+    // A flagged amount is an orange triangle and the others smaller blue circles, keeping the curve clean and continuous.
+    marker: {
+      symbol: line.flags.map((f) => (f ? 'triangle-up' : 'circle')),
+      color: line.flags.map((f) => (f ? palette.unusual : palette.ordinary)),
+      size: line.flags.map((f) => (f ? 6.5 : 4.5)),
+      line: { width: 1, color: palette.surface },
+    },
     hovertext: amounts.map((a, i) => `${formatBtc(Math.round(a * SATS_PER_BTC))}<br>Score ${line.scores[i]?.toFixed(2) ?? '—'}<br>${line.flags[i] ? 'Flagged' : 'Not flagged'}<br>Select to use this amount`),
     hoverinfo: 'text',
   };
 
   const cross = crossings(line);
+  const logStart = Math.log10(amounts[0]);
+  const logSpan = Math.log10(amounts[amounts.length - 1]) - logStart || 1;
+  const plotWidth = Math.max(180, width - PLOT_MARGINS_PX);
+  const places = cross.map((a) => (Math.log10(a) - logStart) / logSpan);
+  // Stagger labels above/below the flag line when two crossings sit close together (e.g. on phones) so text never collides.
+  const crowded = compact || places.some((p, i) => i > 0 && (p - places[i - 1]) * plotWidth < 170);
   const crossTrace: Data[] = cross.length === 0 ? [] : [
     {
       type: 'scatter',
@@ -73,15 +85,16 @@ function buildFigure(line: CurveLine, curve: WhatIfCurve, methodName: string, ma
       name: 'Crosses the flag line',
       x: cross,
       y: cross.map(() => line.threshold),
-      marker: { symbol: 'x', size: 11, color: palette.text, line: { width: 2, color: palette.text } },
+      marker: { symbol: 'x', size: 9, color: palette.text, line: { width: 1.8, color: palette.text } },
       text: cross.map(formatBtcRounded),
       // A crossing near an edge of the plot writes its label inward, so the label is not cut off or drawn over the axis.
       // Plotly takes one position per point; the type definitions only allow one for all of them, hence the cast below.
-      textposition: cross.map((a) => {
-        const place = (Math.log10(a) - Math.log10(amounts[0])) / (Math.log10(amounts[amounts.length - 1]) - Math.log10(amounts[0]));
-        return place < EDGE_SHARE ? 'top right' : place > 1 - EDGE_SHARE ? 'top left' : 'top center';
+      textposition: places.map((place, i) => {
+        const vertical = crowded && i % 2 === 1 ? 'bottom' : 'top';
+        const horizontal = place < EDGE_SHARE ? 'right' : place > 1 - EDGE_SHARE ? 'left' : 'center';
+        return `${vertical} ${horizontal}`;
       }),
-      textfont: { color: palette.text, size: 12 },
+      textfont: { color: palette.text, size: compact ? 11 : 11.5 },
       hovertext: cross.map((a) => `Crosses the flag line at about ${formatBtcRounded(a)}`),
       hoverinfo: 'text',
     } as unknown as Data,
@@ -94,7 +107,12 @@ function buildFigure(line: CurveLine, curve: WhatIfCurve, methodName: string, ma
       name: 'Amount in the form',
       x: [marker.amountBtc],
       y: [answer],
-      marker: { symbol: flaggedAtMarker ? 'diamond' : 'diamond-open', size: 13, color: flaggedAtMarker ? palette.unusual : palette.text, line: { width: 2, color: flaggedAtMarker ? palette.unusual : palette.text } },
+      marker: {
+        symbol: flaggedAtMarker ? 'diamond' : 'diamond-open',
+        size: 13,
+        color: flaggedAtMarker ? palette.unusual : palette.text,
+        line: { width: 2, color: flaggedAtMarker ? palette.surface : palette.text },
+      },
       hovertext: `${formatBtc(Math.round(marker.amountBtc * SATS_PER_BTC))}<br>Score ${answer.toFixed(2)}<br>${flaggedAtMarker ? 'Flagged' : 'Not flagged'}`,
       hoverinfo: 'text',
     } as Data,
@@ -104,21 +122,21 @@ function buildFigure(line: CurveLine, curve: WhatIfCurve, methodName: string, ma
   const key = (name: string, extra: Partial<Data>): Data => ({ type: 'scatter', x: [null], y: [null], name, hoverinfo: 'skip', ...extra }) as Data;
   const keys: Data[] = [
     key(`Flag line, ${line.threshold.toFixed(2)}`, { mode: 'lines', line: { color: palette.unusual, width: 2, dash: 'dash' } }),
-    key('Flagged amounts', { mode: 'markers', marker: { symbol: 'square', size: 12, color: palette.unusual, opacity: 0.25 } }),
+    key('Flagged amounts', { mode: 'markers', marker: { symbol: 'square', size: 11, color: palette.unusual, opacity: 0.22 } }),
     ...(curve.usualBtc === null ? [] : [key('Usual amount', { mode: 'lines', line: { color: palette.reference, width: 2, dash: 'dot' } })]),
   ];
 
   const shapes: Array<Partial<Shape>> = [
-    { type: 'line', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: line.threshold, y1: line.threshold, line: { color: palette.unusual, width: 1.5, dash: 'dash' } },
+    { type: 'line', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: line.threshold, y1: line.threshold, line: { color: withAlpha(palette.unusual, 0.85), width: 1.5, dash: 'dash' } },
     ...flaggedRuns(line.flags).map((run): Partial<Shape> => {
       const { start, end } = runBounds(line, run);
-      return { type: 'rect', xref: 'x', yref: 'paper', x0: start, x1: end, y0: 0, y1: 1, fillcolor: palette.unusual, opacity: 0.12, line: { width: 0 }, layer: 'below' };
+      return { type: 'rect', xref: 'x', yref: 'paper', x0: start, x1: end, y0: 0, y1: 1, fillcolor: palette.unusual, opacity: palette.dark ? 0.14 : 0.085, line: { width: 0 }, layer: 'below' };
     }),
-    ...(curve.usualBtc === null ? [] : [{ type: 'line', xref: 'x', yref: 'paper', x0: curve.usualBtc, x1: curve.usualBtc, y0: 0, y1: 1, line: { color: palette.reference, width: 1.5, dash: 'dot' } } as Partial<Shape>]),
+    ...(curve.usualBtc === null ? [] : [{ type: 'line', xref: 'x', yref: 'paper', x0: curve.usualBtc, x1: curve.usualBtc, y0: 0, y1: 1, line: { color: withAlpha(palette.reference, 0.72), width: 1.5, dash: 'dot' } } as Partial<Shape>]),
   ];
   const usualLabel: Array<Partial<Annotations>> = curve.usualBtc === null ? [] : [
     // On a log axis an annotation is placed by the logarithm of the amount, where a shape is placed by the amount itself.
-    { xref: 'x', yref: 'paper', x: Math.log10(curve.usualBtc), y: 1, yanchor: 'bottom', showarrow: false, text: 'usual', font: { color: palette.axisInk, size: 12 } },
+    { xref: 'x', yref: 'paper', x: Math.log10(curve.usualBtc), y: 1.01, yanchor: 'bottom', showarrow: false, text: 'usual', font: { color: palette.axisInk, size: 11.5 } },
   ];
 
   return {
@@ -128,8 +146,8 @@ function buildFigure(line: CurveLine, curve: WhatIfCurve, methodName: string, ma
       annotations: usualLabel,
       showlegend: true,
       hovermode: 'closest',
-      margin: { t: 96 },
-      legend: { y: 1.1, tracegroupgap: 4 },
+      margin: { t: compact ? 136 : 86, r: 16, b: 44 },
+      legend: { x: 0, xanchor: 'left', y: compact ? 1.12 : 1.08, tracegroupgap: 4 },
       xaxis: { type: 'log', title: { text: 'Amount (BTC, log scale)' }, tickformat: AMOUNT_FORMAT, ...ticks },
       yaxis: { title: { text: `Score of ${methodName}` }, range: [low - pad, high + pad], ...(compact ? { nticks: 6 } : {}) },
     },

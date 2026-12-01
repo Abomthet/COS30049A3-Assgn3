@@ -2869,13 +2869,82 @@ select.text-input {
   box-shadow: none;
 }
 
-/* 6. Charts: quiet furniture. */
+/* 6. Charts: quiet Apple HIG furniture, sleek toolbar, subtle controls. */
+.pchart-head {
+  gap: 6px 16px;
+  margin-bottom: 10px;
+}
 .pchart-title {
-  font-size: 1.25rem;
+  flex: 1 1 160px;
+  min-width: 0;
+  font-size: 1.2rem;
   letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.pchart-tools {
+  flex: 0 0 auto;
+  margin-left: auto;
+  gap: 6px;
+}
+.pchart-tools .btn-secondary {
+  background: var(--surface-2);
+  color: var(--text-2);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  font-size: 0.84rem;
+  font-weight: 500;
+  padding: 0 14px;
+  min-height: 36px;
+}
+@media (pointer: coarse) {
+  .pchart-tools .btn-secondary {
+    min-height: 44px;
+  }
+}
+.pchart-tools .btn-secondary:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.pchart-guide {
+  margin: 0 0 6px;
+}
+.pchart-guide summary {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: color 120ms ease;
+}
+.pchart-guide summary:hover {
+  color: var(--link);
+}
+.pchart-ranges {
+  margin-bottom: 10px;
+}
+.pchart-plot svg text {
+  font-variant-numeric: tabular-nums;
+}
+.pchart .modebar-container {
+  top: 2px !important;
+  right: 4px !important;
 }
 .pchart .modebar-group {
-  opacity: 0.6;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px !important;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-2) 86%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  opacity: 0.58;
+  transition: opacity 150ms ease, border-color 150ms ease;
+}
+.pchart-box:hover .modebar-group,
+.pchart-box:focus-within .modebar-group {
+  opacity: 1;
+}
+.pchart .modebar-btn {
+  border-radius: 999px;
+  padding: 3px !important;
 }
 .pchart .modebar-btn path {
   fill: var(--text-muted) !important;
@@ -2883,6 +2952,28 @@ select.text-input {
 .pchart .modebar-btn.active path,
 .pchart .modebar-btn:hover path {
   fill: var(--accent) !important;
+}
+/* Soften Plotly's stock rangeslider mask and grabber handles. */
+.pchart .rangeslider-mask-min,
+.pchart .rangeslider-mask-max {
+  fill: var(--text) !important;
+  fill-opacity: 0.08 !important;
+}
+.pchart .rangeslider-grabber-min .handle,
+.pchart .rangeslider-grabber-max .handle {
+  fill: var(--surface) !important;
+  stroke: var(--axis) !important;
+  stroke-width: 1.5px !important;
+  rx: 3px;
+  ry: 3px;
+}
+.pchart .rangeslider-slidebox {
+  rx: 6px;
+  ry: 6px;
+}
+.pchart-footnote {
+  margin-top: 10px;
+  font-size: 0.78rem;
 }
 .star-button {
   border-radius: 999px;

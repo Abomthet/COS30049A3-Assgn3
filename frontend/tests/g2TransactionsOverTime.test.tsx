@@ -57,11 +57,19 @@ beforeEach(() => {
 });
 
 describe('the marks', () => {
-  test('one trace for each status and direction that has a transaction, and every transaction is a point', async () => {
+  test('one trace for each status and direction that has a transaction, painted with unusual on top and ranked first in the legend', async () => {
     const { traces } = await draw();
     expect(traces.map((t) => t.name)).toEqual([
-      '▲ Unusual, received',
-      '▲ Unusual, sent',
+      'Not scored, received',
+      'Not unusual, received',
+      'Not unusual, sent',
+      'Unusual, received',
+      'Unusual, sent',
+    ]);
+    // Legend order puts unusual transactions first even though they paint last (on top of normal points).
+    expect([...traces].sort((a, b) => a.legendrank - b.legendrank).map((t) => t.name)).toEqual([
+      'Unusual, received',
+      'Unusual, sent',
       'Not unusual, received',
       'Not unusual, sent',
       'Not scored, received',
@@ -71,7 +79,13 @@ describe('the marks', () => {
 
   test('status is colour and shape: an unusual one is an orange triangle, never colour alone', async () => {
     const { traces } = await draw();
-    const [flaggedIn, flaggedOut, plainIn, , unscoredIn] = traces;
+    const byName = (name: string) => traces.find((t) => t.name === name)!;
+    const [flaggedIn, flaggedOut, plainIn, unscoredIn] = [
+      byName('Unusual, received'),
+      byName('Unusual, sent'),
+      byName('Not unusual, received'),
+      byName('Not scored, received'),
+    ];
     expect(flaggedIn.marker).toMatchObject({ symbol: 'triangle-up', color: 'orange' });
     expect(plainIn.marker).toMatchObject({ symbol: 'circle', color: 'blue' });
     expect(unscoredIn.marker).toMatchObject({ symbol: 'diamond', color: 'grey' });
@@ -81,7 +95,13 @@ describe('the marks', () => {
 
   test('direction is filled for received and an outline of the same colour and shape for sent', async () => {
     const { traces } = await draw();
-    const [flaggedIn, flaggedOut, plainIn, plainOut] = traces;
+    const byName = (name: string) => traces.find((t) => t.name === name)!;
+    const [flaggedIn, flaggedOut, plainIn, plainOut] = [
+      byName('Unusual, received'),
+      byName('Unusual, sent'),
+      byName('Not unusual, received'),
+      byName('Not unusual, sent'),
+    ];
     expect(flaggedOut.marker).toMatchObject({ symbol: 'triangle-up-open', color: flaggedIn.marker.color });
     expect(plainOut.marker).toMatchObject({ symbol: 'circle-open', color: plainIn.marker.color });
   });
@@ -90,7 +110,8 @@ describe('the marks', () => {
     const { traces } = await draw({
       rows: [row({ txid: '1'.repeat(64), score: 0.5 }), row({ txid: '2'.repeat(64), score: 5.1, time: '2026-01-02T00:00:00Z' }), row({ txid: '3'.repeat(64), status: 'not-scored', score: null, mainReason: null, time: '2026-01-03T00:00:00Z' })],
     });
-    const [plain, unscored] = [traces[0].marker.size as number[], traces[1].marker.size as number[]];
+    const unscored = traces.find((t) => t.name === 'Not scored, received')!.marker.size as number[];
+    const plain = traces.find((t) => t.name === 'Not unusual, received')!.marker.size as number[];
     expect(plain[1]).toBeGreaterThan(plain[0]);
     expect(unscored[0]).toBeLessThan(plain[0]);
   });
@@ -125,11 +146,11 @@ describe('the marks', () => {
   test('the hover gives the time, direction, exact amount and status; the reason only for an unusual one', async () => {
     const { traces } = await draw();
     const flagged = allRows().find((r) => r.txid === ex.flagged.txid)!;
-    const text = traces[0].hovertext[0] as string;
+    const text = traces.find((t) => t.name === 'Unusual, received')!.hovertext[0] as string;
     expect(text).toBe(
       `11 Jul 2024, 03:32 UTC<br>Received ${formatBtc(flagged.netSats)}<br>Unusual: ${flagged.mainReason}<br>Score ${flagged.score!.toFixed(2)}<br>Select to open`,
     );
-    const plain = (traces[2].hovertext as string[])[0];
+    const plain = (traces.find((t) => t.name === 'Not unusual, received')!.hovertext as string[])[0];
     expect(plain).toContain('Not unusual');
     expect(plain).not.toContain('than usual<br>');
     expect(traces.every((t) => t.hoverinfo === 'text')).toBe(true);
@@ -139,9 +160,9 @@ describe('the marks', () => {
 describe('interaction', () => {
   test('clicking a point opens that transaction', async () => {
     const open = vi.fn();
-    await draw({ onOpenTransaction: open });
-    // The second trace holds the one unusual sent transaction.
-    fakePlotly.emit('plotly_click', { points: [{ curveNumber: 1, pointNumber: 0 }] });
+    const { traces } = await draw({ onOpenTransaction: open });
+    const curveNumber = traces.findIndex((t) => t.name === 'Unusual, sent');
+    fakePlotly.emit('plotly_click', { points: [{ curveNumber, pointNumber: 0 }] });
     expect(open).toHaveBeenCalledTimes(1);
     expect(open.mock.calls[0][0]).toMatchObject({ status: 'flagged', direction: 'out', time: '2026-01-09T00:34:37Z' });
   });

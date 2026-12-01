@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import type { Data, Shape } from 'plotly.js';
+import type { Annotations, Data, Shape } from 'plotly.js';
 import type { MethodId } from '../api/types';
 import { useMethodLabels } from '../hooks/useMethods';
 import { useSettings } from '../hooks/useSettings';
@@ -8,6 +8,7 @@ import { METHODS } from '../lib/methods';
 import { snapshotCaption } from './caption';
 import type { Figure, FigureContext } from './chartFigure';
 import type { ChartTable } from './chartTable';
+import { withAlpha } from './chartTheme';
 import { PlotlyChart } from './PlotlyChart';
 
 // G4, model verdicts (plan section 9): one row per method, grouped by family, and on the x axis the rank of
@@ -54,34 +55,68 @@ function buildFigure(rows: Row[], deciding: MethodId, { palette, compact }: Figu
     `Score ${row.score?.toFixed(2) ?? '—'} · ${VERDICT_TEXT[row.verdict]}${row.id === deciding ? ' · deciding model' : ''}`;
 
   const data: Data[] = [];
+  // Lollipop stems from 0% to each model's rank so the horizontal position reads immediately without noisy gridlines.
+  const scoredRows = rows.filter((r) => r.rank !== null);
+  if (scoredRows.length > 0) {
+    const stemX: Array<number | null> = [];
+    const stemY: Array<number | null> = [];
+    for (const r of scoredRows) {
+      stemX.push(0, r.rank, null);
+      stemY.push(position(r), position(r), null);
+    }
+    data.push({
+      type: 'scatter',
+      mode: 'lines',
+      name: 'Rank track',
+      x: stemX,
+      y: stemY,
+      line: { color: withAlpha(palette.axis, palette.dark ? 0.65 : 0.65), width: 2 },
+      hoverinfo: 'skip',
+      showlegend: false,
+    });
+  }
   const notFlagged = of('not-flagged');
   if (notFlagged.length > 0) {
     data.push({
       type: 'scatter',
       mode: 'markers',
-      name: '● Not flagged',
+      name: 'Not flagged',
       x: notFlagged.map((r) => r.rank),
       y: notFlagged.map(position),
-      marker: { symbol: 'circle', size: 11, color: palette.ordinary },
+      marker: { symbol: 'circle', size: 10, color: palette.ordinary, line: { width: 1.5, color: palette.surface } },
       hovertext: notFlagged.map(hover),
       hoverinfo: 'text',
     });
   }
   const flagged = of('flagged');
+  const flaggedNotes: Array<Partial<Annotations>> = [];
   if (flagged.length > 0) {
     data.push({
       type: 'scatter',
-      mode: 'text+markers',
-      name: '▲ Flagged',
+      mode: 'markers',
+      name: 'Flagged',
       x: flagged.map((r) => r.rank),
       y: flagged.map(position),
-      marker: { symbol: 'triangle-up', size: 14, color: palette.unusual },
+      marker: { symbol: 'triangle-up', size: 13, color: palette.unusual, line: { width: 1.5, color: palette.surface } },
       text: flagged.map(() => 'Flagged'),
-      textposition: flagged.map((r) => (r.rank! > 0.7 ? 'middle left' : 'middle right')),
-      textfont: { color: palette.text, size: compact ? 11 : 12 },
       hovertext: flagged.map(hover),
       hoverinfo: 'text',
     } as unknown as Data);
+    // Render "Flagged" as offset annotations so it always clears the 22px deciding-model ring cleanly.
+    for (const r of flagged) {
+      const left = r.rank! > 0.7;
+      flaggedNotes.push({
+        xref: 'x',
+        yref: 'y',
+        x: r.rank!,
+        y: position(r),
+        xanchor: left ? 'right' : 'left',
+        xshift: left ? -16 : 16,
+        showarrow: false,
+        text: '<b>Flagged</b>',
+        font: { color: palette.unusual, size: compact ? 11 : 11.5 },
+      });
+    }
   }
   // A ring round the deciding method's dot, so it stands out by more than colour.
   const ringed = rows.find((r) => r.id === deciding && r.rank !== null);
@@ -89,10 +124,10 @@ function buildFigure(rows: Row[], deciding: MethodId, { palette, compact }: Figu
     data.push({
       type: 'scatter',
       mode: 'markers',
-      name: '◯ Deciding model',
+      name: 'Deciding model',
       x: [ringed.rank],
       y: [position(ringed)],
-      marker: { symbol: 'circle-open', size: 24, color: palette.text, line: { width: 2.5, color: palette.text } },
+      marker: { symbol: 'circle-open', size: 22, color: palette.text, line: { width: 2, color: palette.text } },
       hoverinfo: 'skip',
     });
   }
@@ -122,19 +157,28 @@ function buildFigure(rows: Row[], deciding: MethodId, { palette, compact }: Figu
     data,
     layout: {
       hovermode: 'closest',
-      margin: { t: compact ? 64 : 48, r: 24 },
-      legend: compact ? { y: 1.02 } : { x: 1, xanchor: 'right', y: 1.02 },
+      margin: { l: compact ? 112 : 156, t: compact ? 64 : 44, r: 20, b: 44 },
+      legend: { x: 0, xanchor: 'left', y: 1.03 },
       shapes: rules,
-      xaxis: { title: { text: "Rank among this address's transactions (%)" }, range: [-0.03, 1.03], tickvals: [0, 0.25, 0.5, 0.75, 1], tickformat: '.0%', fixedrange: true },
+      annotations: flaggedNotes,
+      xaxis: {
+        title: { text: "Rank among this address's transactions (%)" },
+        range: [-0.03, 1.06],
+        tickvals: [0, 0.25, 0.5, 0.75, 1],
+        tickformat: '.0%',
+        showgrid: true,
+        fixedrange: true,
+      },
       yaxis: {
-        title: { text: 'Model' },
+        title: { text: 'Model', standoff: 16 },
         // The first method at the top, as the verdict table lists them.
         autorange: 'reversed',
         range: [rows.length - 0.5, -0.5],
         tickmode: 'array',
         tickvals: rows.map((_, i) => i),
         ticktext: rows.map((r) => `${r.id === deciding ? '<b>' : ''}${compact ? wrapped(r.name) : r.name}${r.id === deciding ? '</b>' : ''}`),
-        showgrid: true,
+        showgrid: false,
+        showline: false,
         fixedrange: true,
       },
     },

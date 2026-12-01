@@ -144,10 +144,14 @@ describe('the axes and range controls', () => {
     const relayout = fakePlotly.api.relayout as ReturnType<typeof vi.fn>;
     await user.click(buttons[3]);
     expect(relayout).toHaveBeenLastCalledWith(expect.anything(), { 'xaxis.range': ['2025-08-14 12:00:00', end] });
+    expect(buttons[3]).toHaveAttribute('aria-pressed', 'true');
+    expect(buttons[4]).toHaveAttribute('aria-pressed', 'false');
     await user.click(buttons[0]);
     expect(relayout).toHaveBeenLastCalledWith(expect.anything(), { 'xaxis.range': ['2026-07-14 12:00:00', end] });
+    expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
     await user.click(buttons[4]);
     expect(relayout).toHaveBeenLastCalledWith(expect.anything(), { 'xaxis.range': layout.xaxis.rangeslider.range });
+    expect(buttons[4]).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('a period longer than the history stops at the first day', async () => {

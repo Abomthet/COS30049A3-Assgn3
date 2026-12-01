@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import type { Data } from 'plotly.js';
+import type { Data, Shape } from 'plotly.js';
 import type { TimelineDay, TimelineResponse } from '../api/types';
 import { addDays, dayCount, dayKey, formatDay } from '../lib/dates';
 import { plural } from '../lib/format';
@@ -7,6 +7,7 @@ import { paths } from '../lib/router';
 import { snapshotCaption } from './caption';
 import type { Figure, FigureContext } from './chartFigure';
 import type { ChartTable } from './chartTable';
+import { withAlpha } from './chartTheme';
 import { PlotlyChart, type KeyboardStops } from './PlotlyChart';
 
 // G1, daily activity (plan section 9): one bar per day with transactions, on a continuous date
@@ -100,7 +101,7 @@ type Model = ReturnType<typeof buildModel>;
 
 function buildFigure(model: Model, { palette, compact }: FigureContext): Figure {
   const styles: Record<Group, { name: string; color: string }> = {
-    ordinary: { name: 'No unusual transaction', color: palette.ordinary },
+    ordinary: { name: 'No unusual transaction', color: withAlpha(palette.ordinary, palette.dark ? 0.84 : 0.78) },
     unusual: { name: `Has an unusual transaction ${TRIANGLE}`, color: palette.unusual },
   };
   const data = model.kinds.map((kind): Data => {
@@ -112,28 +113,48 @@ function buildFigure(model: Model, { palette, compact }: FigureContext): Figure 
       y: days.map((d) => d.txCount),
       width: days.map(() => BAR_WIDTH_MS),
       customdata: days.map((d) => d.date),
-      marker: { color: styles[kind].color },
+      marker: {
+        color: styles[kind].color,
+        cornerradius: 3,
+        // Give unusual day bars a crisp outline so a single day stays visible even across multi-year spans.
+        ...(kind === 'unusual' ? { line: { color: palette.unusual, width: 1.5 } } : { line: { width: 0 } }),
+      },
       hovertext: days.map(hoverText),
       hoverinfo: 'text',
       legendgroup: kind,
-    };
+    } as unknown as Data;
   });
 
   // The triangle above each day with an unusual transaction: a marker trace sitting just over the
   // bar, in the bars' legend group so hiding the orange bars hides the triangles too. It is
   // appended after the bars, so the bars keep the trace numbers the keyboard stops refer to.
   const flagged = model.byKind.get('unusual');
+  const flagGuides: Array<Partial<Shape>> = [];
   if (flagged) {
     data.push({
       type: 'scatter',
       mode: 'markers',
       x: flagged.map((d) => d.date),
-      y: flagged.map((d) => d.txCount + model.maxCount * 0.06),
-      marker: { symbol: 'triangle-up', size: 9, color: palette.unusual },
+      y: flagged.map((d) => d.txCount + model.maxCount * 0.07),
+      marker: { symbol: 'triangle-up', size: 10, color: palette.unusual, line: { color: palette.surface, width: 1.5 } },
       hoverinfo: 'skip',
       legendgroup: 'unusual',
       showlegend: false,
     });
+    // Subtle vertical guides behind unusual days so they read immediately across dense multi-year histories.
+    for (const d of flagged) {
+      flagGuides.push({
+        type: 'line',
+        xref: 'x',
+        yref: 'paper',
+        x0: d.date,
+        x1: d.date,
+        y0: 0,
+        y1: 1,
+        layer: 'below',
+        line: { color: withAlpha(palette.unusual, palette.dark ? 0.3 : 0.24), width: 1.5, dash: 'dot' },
+      });
+    }
   }
 
   const { fullRange } = model;
@@ -144,21 +165,22 @@ function buildFigure(model: Model, { palette, compact }: FigureContext): Figure 
     layout: {
       hovermode: 'x',
       bargap: 0,
-      // Room above the plot for the legend, which wraps onto a second line on a phone, and below Plotly's tool bar on a desktop.
-      margin: { t: compact ? 64 : 52, r: 16 },
-      legend: compact ? { y: 1.02 } : { x: 1, xanchor: 'right', y: 1.02 },
+      shapes: flagGuides,
+      // Room above the plot for the legend on the left (clear of the pill modebar on the right).
+      margin: { t: compact ? 64 : 44, r: 16, b: 44 },
+      legend: { x: 0, xanchor: 'left', y: 1.03 },
       xaxis: {
         type: 'date',
         range: opening,
-        title: { text: 'Date (UTC)' },
+        title: { text: 'Date (UTC)', standoff: 14 },
         hoverformat: '%-d %b %Y',
-        rangeslider: { visible: true, range: fullRange, thickness: 0.1, bgcolor: palette.surfaceRaised, bordercolor: palette.axis, borderwidth: 1 },
+        rangeslider: { visible: true, range: fullRange, thickness: 0.08, bgcolor: palette.surfaceRaised, bordercolor: palette.grid, borderwidth: 1 },
       },
       yaxis: {
         title: { text: 'Transactions per day' },
         // The scale is set here, not left to Plotly: under one uirevision Plotly keeps the range it first fitted, so
         // in the replay every later bar was cut at the first day's height. Room above the top for the triangles.
-        range: [0, model.maxCount * 1.15],
+        range: [0, model.maxCount * 1.18],
         autorange: false,
         // Whole counts only, in steps of 1, 2, 5, 10 …: a step of 0.5 would label 0.5 as "1" twice.
         tickmode: 'linear',

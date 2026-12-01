@@ -6,6 +6,7 @@ import { formatFeatureValue, formatList, formatZ } from '../lib/format';
 import { snapshotCaption } from './caption';
 import type { Figure, FigureContext } from './chartFigure';
 import type { ChartTable } from './chartTable';
+import { withAlpha } from './chartTheme';
 import { PlotlyChart } from './PlotlyChart';
 
 // G3, feature deviation (plan section 9): one horizontal bar per feature, from 0 to the
@@ -23,7 +24,7 @@ const ROLE_TEXT: Record<FeatureRole, string> = {
   'within-usual': 'within usual',
   'no-comparison': 'no comparison',
 };
-const ROW_PX = 52;
+const ROW_PX = 48;
 
 interface Props {
   features: FeatureDetail[];
@@ -54,8 +55,8 @@ function buildFigure(features: FeatureDetail[], units: Units, thresholds: AppSet
   const colour: Record<FeatureRole, string> = {
     flag: palette.unusual,
     contributing: palette.ordinary,
-    'within-usual': palette.neutral,
-    'no-comparison': palette.neutral,
+    'within-usual': withAlpha(palette.neutral, palette.dark ? 0.72 : 0.68),
+    'no-comparison': withAlpha(palette.neutral, palette.dark ? 0.72 : 0.68),
   };
 
   const bars: Data = {
@@ -63,8 +64,8 @@ function buildFigure(features: FeatureDetail[], units: Units, thresholds: AppSet
     orientation: 'h',
     x: rows.map(({ f }) => (f.z === null ? null : clamp(f.z))),
     y: rows.map(({ label }) => label),
-    width: 0.5,
-    marker: { color: rows.map(({ f }) => colour[f.role]) },
+    width: 0.48,
+    marker: { color: rows.map(({ f }) => colour[f.role]), cornerradius: 5 },
     text: rows.map(({ f }) => (f.z === null ? '' : barLabel(f.z))),
     textposition: 'outside',
     cliponaxis: false,
@@ -72,7 +73,7 @@ function buildFigure(features: FeatureDetail[], units: Units, thresholds: AppSet
     hovertext: rows.map(({ f }) => hoverText(f, units)),
     hoverinfo: 'text',
     showlegend: false,
-  };
+  } as Data;
 
   // Empty traces whose only job is to put the two reference marks in the legend, which cannot show shapes.
   const key = (name: string, extra: Partial<Data>): Data => ({ type: 'scatter', x: [null], y: [null], name, hoverinfo: 'skip', ...extra }) as Data;
@@ -81,12 +82,12 @@ function buildFigure(features: FeatureDetail[], units: Units, thresholds: AppSet
   if (thresholds) {
     const { flagAbsZ, contributingAbsZ } = thresholds;
     legendKeys.push(
-      key(`Within usual (±${contributingAbsZ})`, { mode: 'markers', marker: { symbol: 'square', size: 12, color: palette.reference, opacity: 0.35 } }),
+      key(`Within usual (±${contributingAbsZ})`, { mode: 'markers', marker: { symbol: 'square', size: 11, color: palette.reference, opacity: 0.3 } }),
       key(`Flag line (±${flagAbsZ})`, { mode: 'lines', line: { color: palette.unusual, width: 2, dash: 'dash' } }),
     );
     shapes.push(
-      { type: 'rect', xref: 'x', yref: 'paper', x0: -contributingAbsZ, x1: contributingAbsZ, y0: 0, y1: 1, fillcolor: palette.reference, opacity: 0.18, line: { width: 0 }, layer: 'below' },
-      ...[-flagAbsZ, flagAbsZ].map((x): Partial<Shape> => ({ type: 'line', xref: 'x', yref: 'paper', x0: x, x1: x, y0: 0, y1: 1, line: { color: palette.unusual, width: 1.5, dash: 'dash' } })),
+      { type: 'rect', xref: 'x', yref: 'paper', x0: -contributingAbsZ, x1: contributingAbsZ, y0: 0, y1: 1, fillcolor: palette.reference, opacity: palette.dark ? 0.16 : 0.12, line: { width: 0 }, layer: 'below' },
+      ...[-flagAbsZ, flagAbsZ].map((x): Partial<Shape> => ({ type: 'line', xref: 'x', yref: 'paper', x0: x, x1: x, y0: 0, y1: 1, line: { color: withAlpha(palette.unusual, 0.82), width: 1.5, dash: 'dash' } })),
     );
   }
   // A feature with no comparison has no bar; it says so in the row instead.
@@ -103,10 +104,11 @@ function buildFigure(features: FeatureDetail[], units: Units, thresholds: AppSet
     layout: {
       shapes,
       annotations: noComparison,
-      margin: { t: compact ? 72 : 44, r: 24 },
-      xaxis: { range: [-reach, reach], title: { text: 'Distance from usual (z-score)' }, zeroline: true, zerolinewidth: 2, zerolinecolor: palette.axis },
-      yaxis: { type: 'category', autorange: 'reversed', title: { text: 'Measure' } },
-      bargap: 0.3,
+      margin: { t: compact ? 64 : 40, r: 24, b: 44 },
+      legend: { x: 0, xanchor: 'left', y: 1.03 },
+      xaxis: { range: [-reach, reach], title: { text: 'Distance from usual (z-score)' }, showgrid: true, zeroline: true, zerolinewidth: 1.5, zerolinecolor: palette.axis },
+      yaxis: { type: 'category', autorange: 'reversed', title: { text: 'Measure', standoff: 14 }, showgrid: false, showline: false },
+      bargap: 0.34,
     },
   };
 }
@@ -152,7 +154,7 @@ export function G3FeatureDeviation({ features, address }: Props) {
       tableView="always"
       zoomable={false}
       revision={address}
-      height={170 + features.length * ROW_PX}
+      height={142 + features.length * ROW_PX}
     />
   );
 }

@@ -10,6 +10,7 @@ import { useSettings } from '../hooks/useSettings';
 import { snapshotCaption } from './caption';
 import type { Figure, FigureContext } from './chartFigure';
 import type { ChartTable } from './chartTable';
+import { withAlpha } from './chartTheme';
 import { PlotlyChart, type KeyboardStops } from './PlotlyChart';
 
 // G2, transactions over time (plan section 9): one point per transaction, time on x and the absolute
@@ -22,8 +23,11 @@ const SATS_PER_BTC = 100_000_000;
 const DAY_MS = 86_400_000;
 /** A score at or above this draws the largest mark; scores run from 0 to a little over the flag line. */
 const SIZE_SCORE_CAP = 8;
-const MARK_MIN_PX = 6;
-const MARK_SCORE_PX = 1.5;
+const MARK_MIN_PX = 5.5;
+const MARK_SCORE_PX = 1.05;
+/** Paint order: unusual transactions are drawn last so they always sit on top of ordinary points. */
+const DRAW_ORDER: ScoreStatus[] = ['not-scored', 'not-flagged', 'flagged'];
+const LEGEND_RANK: Record<ScoreStatus, number> = { flagged: 10, 'not-flagged': 20, 'not-scored': 30 };
 
 type Kind = `${ScoreStatus}|${Direction}`;
 
@@ -79,7 +83,7 @@ const hoverText = (row: TransactionRow) =>
 function buildModel(rows: TransactionRow[], frame: TransactionRow[] = rows) {
   // The keyboard visits transactions oldest first, each a point of its trace.
   const ordered = [...rows].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
-  const kinds = STATUSES.flatMap((s) => ALL_DIRECTIONS.map((d): Kind => `${s}|${d}`)).filter((kind) => ordered.some((r) => `${r.status}|${r.direction}` === kind));
+  const kinds = DRAW_ORDER.flatMap((s) => ALL_DIRECTIONS.map((d): Kind => `${s}|${d}`)).filter((kind) => ordered.some((r) => `${r.status}|${r.direction}` === kind));
   const byKind = new Map(kinds.map((kind) => [kind, ordered.filter((r) => `${r.status}|${r.direction}` === kind)]));
   const placed = new Map(kinds.map((kind) => [kind, 0]));
   const stops: KeyboardStops['points'] = ordered.map((row) => {
@@ -109,7 +113,8 @@ function buildModel(rows: TransactionRow[], frame: TransactionRow[] = rows) {
 
 type Model = ReturnType<typeof buildModel>;
 
-const markSize = (row: TransactionRow) => MARK_MIN_PX + Math.min(Math.max(row.score ?? 0, 0), SIZE_SCORE_CAP) * MARK_SCORE_PX;
+const markSize = (row: TransactionRow) =>
+  MARK_MIN_PX + Math.min(Math.max(row.score ?? 0, 0), SIZE_SCORE_CAP) * MARK_SCORE_PX + (row.status === 'flagged' ? 2.5 : 0);
 
 /** The amount axis of a log scale, in powers of ten, with a little room above and below the extremes. */
 function amountRange(model: Model): [number, number] {
@@ -136,20 +141,33 @@ function timeRange(model: Model): [string, string] {
 const isReset = (range: [string, string], model: Model): boolean => timeRange(model).every((end, i) => end.slice(0, 19) === range[i].slice(0, 19));
 
 function buildFigure(model: Model, selection: Props['selection'], { palette, compact }: FigureContext): Figure {
-  const colour: Record<ScoreStatus, string> = { flagged: palette.unusual, 'not-flagged': palette.ordinary, 'not-scored': palette.neutral };
+  const baseColour: Record<ScoreStatus, string> = { flagged: palette.unusual, 'not-flagged': palette.ordinary, 'not-scored': palette.neutral };
   const data = model.kinds.map((kind): Data => {
     const [status, direction] = kind.split('|') as [ScoreStatus, Direction];
     const rows = model.byKind.get(kind)!;
-    // The legend carries the words the marks stand for, so colour and shape are never the only signal.
-    const name = `${status === 'flagged' ? '▲ ' : ''}${STATUS_TEXT[status]}, ${DIRECTION_LABEL[direction].toLowerCase()}`;
+    const isFilled = direction === 'in';
+    const isFlagged = status === 'flagged';
+    const fillAlpha = isFlagged ? 1 : status === 'not-scored' ? (palette.dark ? 0.62 : 0.56) : palette.dark ? 0.58 : 0.52;
+    const openAlpha = isFlagged ? 1 : status === 'not-scored' ? 0.72 : palette.dark ? 0.85 : 0.78;
+    const markerColor = isFlagged ? baseColour[status] : withAlpha(baseColour[status], isFilled ? fillAlpha : openAlpha);
+    // Plotly draws the triangle/circle/diamond glyph beside the name, so plain words avoid duplicate icons.
+    const name = `${STATUS_TEXT[status]}, ${DIRECTION_LABEL[direction].toLowerCase()}`;
     return {
       type: 'scatter',
       mode: 'markers',
       name,
+      legendrank: LEGEND_RANK[status] + ALL_DIRECTIONS.indexOf(direction),
       x: rows.map((r) => axisTime(r.time)),
       y: rows.map((r) => (r.netSats === 0 ? model.floor : Math.abs(r.netSats) / SATS_PER_BTC)),
-      // Received is a filled mark and anything else an outline of the same colour and shape.
-      marker: { symbol: direction === 'in' ? SYMBOL[status] : `${SYMBOL[status]}-open`, color: colour[status], size: rows.map(markSize), line: { width: 1.5, color: colour[status] } },
+      // Received is a filled mark with a crisp surface halo to separate overlapping points; sent is an outline.
+      marker: {
+        symbol: isFilled ? SYMBOL[status] : `${SYMBOL[status]}-open`,
+        color: markerColor,
+        size: rows.map(markSize),
+        line: isFilled
+          ? { width: isFlagged ? 1.5 : 0.9, color: palette.surface }
+          : { width: isFlagged ? 2.2 : 1.6, color: markerColor },
+      },
       hovertext: rows.map(hoverText),
       hoverinfo: 'text',
       // Without a selection every point is drawn in full; Plotly dims the others once some are selected.
@@ -166,8 +184,8 @@ function buildFigure(model: Model, selection: Props['selection'], { palette, com
       transition: { duration: 0, easing: 'linear' },
       showlegend: true, // Plotly leaves the legend out for a single trace, and it is what names the marks
       // Room above the plot for the legend, which wraps onto more lines on a phone.
-      margin: { t: compact ? 124 : 76, r: 16 },
-      legend: { y: 1.02, tracegroupgap: 4 },
+      margin: { t: compact ? 116 : 64, r: 16 },
+      legend: { x: 0, xanchor: 'left', y: 1.03, tracegroupgap: 4 },
       xaxis: { type: 'date', range: timeRange(model), title: { text: 'Time (UTC)' } },
       yaxis: {
         type: 'log',

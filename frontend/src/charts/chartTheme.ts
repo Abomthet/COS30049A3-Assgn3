@@ -24,9 +24,11 @@ export interface ChartPalette {
   surfaceRaised: string;
   borderStrong: string;
   fontFamily: string;
+  /** True when the dark theme is active. */
+  dark: boolean;
 }
 
-const TOKENS: Record<keyof ChartPalette, string> = {
+const TOKENS: Record<Exclude<keyof ChartPalette, 'dark'>, string> = {
   text: '--text',
   axisInk: '--axis-ink',
   grid: '--grid',
@@ -41,11 +43,33 @@ const TOKENS: Record<keyof ChartPalette, string> = {
   fontFamily: '--font-sans',
 };
 
+/** Returns a translucent rgba() copy of a hex or rgb colour; falls back to the input for named test tokens. */
+export function withAlpha(color: string, alpha: number): string {
+  const c = color.trim();
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);
+  if (hex) {
+    const raw = hex[1].length === 3 ? hex[1].replace(/./g, (ch) => ch + ch) : hex[1];
+    const n = Number.parseInt(raw, 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+  const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(c);
+  if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
+  return color;
+}
+
+function isDarkTheme(): boolean {
+  const attr = document.documentElement.dataset.theme;
+  if (attr === 'dark') return true;
+  if (attr === 'light') return false;
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches === true;
+}
+
 /** Reads the chart colours from the page's CSS tokens for the theme in force, as a palette Plotly can use. */
 export function readPalette(): ChartPalette {
   const style = getComputedStyle(document.documentElement);
   const read = (token: string) => style.getPropertyValue(token).trim();
-  return Object.fromEntries(Object.entries(TOKENS).map(([key, token]) => [key, read(token)])) as unknown as ChartPalette;
+  const colors = Object.fromEntries(Object.entries(TOKENS).map(([key, token]) => [key, read(token)]));
+  return { ...colors, dark: isDarkTheme() } as unknown as ChartPalette;
 }
 
 /**

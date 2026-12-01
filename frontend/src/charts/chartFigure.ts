@@ -75,18 +75,20 @@ interface LayoutOptions {
 /** The theme- and size-dependent layout every chart starts from. */
 export function baseLayout(palette: ChartPalette, { compact, touch, zoomable, revision, animate }: LayoutOptions): Partial<Layout> {
   const size = compact ? 11 : 12;
-  const axis = {
+  const sharedAxis = {
     automargin: true,
-    // Quiet furniture (Apple HIG Charts): faint dotted grid, no tick marks, few labels.
+    // Quiet Apple HIG furniture: open canvas, hairline grid, no tick marks, generous title standoff.
     ticks: '' as const,
     tickfont: { color: palette.axisInk, size },
     gridcolor: palette.grid,
-    griddash: 'dot' as const,
+    griddash: 'solid' as const,
     gridwidth: 1,
     linecolor: palette.axis,
+    linewidth: 1,
+    zeroline: false,
     zerolinecolor: palette.axis,
     zerolinewidth: 1,
-    title: { font: { color: palette.axisInk, size } },
+    title: { font: { color: palette.axisInk, size }, standoff: 12 },
     fixedrange: !zoomable,
     nticks: compact ? 4 : 6,
   };
@@ -100,14 +102,15 @@ export function baseLayout(palette: ChartPalette, { compact, touch, zoomable, re
     // Transparent, so the card behind the chart shows through in both themes.
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
-    margin: { l: 48, r: 16, t: 36, b: 40 },
+    margin: { l: 48, r: 16, t: 36, b: 42 },
     // On a touch screen a drag pans (a box zoom is not possible with a finger); on a desktop it zooms.
     dragmode: zoomable ? (touch ? 'pan' : 'zoom') : false,
     hoverlabel: {
       bgcolor: palette.surface,
-      bordercolor: palette.borderStrong,
-      font: { color: palette.text, family: palette.fontFamily, size: 13 },
+      bordercolor: palette.axis,
+      font: { color: palette.text, family: palette.fontFamily, size: 12.5 },
       align: 'left',
+      namelength: 0,
     },
     legend: {
       orientation: 'h',
@@ -115,12 +118,14 @@ export function baseLayout(palette: ChartPalette, { compact, touch, zoomable, re
       xanchor: 'left',
       y: 1.02,
       yanchor: 'bottom',
+      bgcolor: 'rgba(0,0,0,0)',
+      borderwidth: 0,
       font: { color: palette.text, size },
       ...(touch ? { itemclick: false, itemdoubleclick: false } : {}),
     },
     modebar: { bgcolor: 'rgba(0,0,0,0)', color: palette.axisInk, activecolor: palette.ordinary },
-    xaxis: axis,
-    yaxis: axis,
+    xaxis: { ...sharedAxis, showline: true, showgrid: false },
+    yaxis: { ...sharedAxis, showline: false, showgrid: true },
   };
 }
 

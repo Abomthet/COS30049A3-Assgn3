@@ -149,6 +149,7 @@ export function PlotlyChart({
   const [attempt, setAttempt] = useState(0);
   const [tableOpen, setTableOpen] = useState(false);
   const [active, setActive] = useState<number | null>(null);
+  const [activeRange, setActiveRange] = useState<string | null>(null);
   const listening = useRef(false);
   const tapped = useRef<string | null>(null);
   const clickHandler = useRef<(event: PlotMouseEvent) => void>(() => {});
@@ -251,6 +252,27 @@ export function PlotlyChart({
     };
   });
 
+  /** Matches a Plotly date range against the period buttons so the active segmented pill stays in sync. */
+  const matchRangeLabel = (range: [string, string] | undefined): string | null => {
+    if (!rangeButtons || !range) return null;
+    const parse = (s: string) => Date.parse(s.includes('T') ? s : `${s.replace(' ', 'T')}Z`);
+    const [from, to] = [parse(range[0]), parse(range[1])];
+    if (Number.isNaN(from) || Number.isNaN(to)) return null;
+    const tol = 86_400_000 * 1.5;
+    // Prefer exact string match first, then closest match within 1.5 days (from the end, so "All" wins if shorter spans clamp to start).
+    const reversed = [...rangeButtons].reverse();
+    const exact = reversed.find((b) => b.range[0].slice(0, 10) === range[0].slice(0, 10) && b.range[1].slice(0, 10) === range[1].slice(0, 10));
+    if (exact) return exact.label;
+    const near = reversed.find((b) => Math.abs(parse(b.range[0]) - from) <= tol && Math.abs(parse(b.range[1]) - to) <= tol);
+    return near?.label ?? null;
+  };
+
+  // Keep the highlighted range button in sync when the chart opens or changes revision/layout range.
+  useEffect(() => {
+    const initial = drawing.layout.xaxis?.range as [string, string] | undefined;
+    setActiveRange(matchRangeLabel(initial));
+  }, [revision, compact, rangeButtons]);
+
   // Zoom and pan of the time axis, read from the event Plotly sends: a drag gives the two ends as separate
   // keys, a reset one pair. The ends are typed as numbers, but on a date axis they are text.
   useEffect(() => {
@@ -259,7 +281,13 @@ export function PlotlyChart({
       const pair = (event as { 'xaxis.range'?: [string, string] })['xaxis.range'];
       const from = event['xaxis.range[0]'] ?? pair?.[0];
       const to = event['xaxis.range[1]'] ?? pair?.[1];
-      if (from !== undefined && to !== undefined) onZoom?.([String(from), String(to)]);
+      if (from !== undefined && to !== undefined) {
+        const next: [string, string] = [String(from), String(to)];
+        setActiveRange(matchRangeLabel(next));
+        onZoom?.(next);
+      } else if ((event as { 'xaxis.autorange'?: boolean })['xaxis.autorange']) {
+        setActiveRange(rangeButtons?.at(-1)?.label ?? null);
+      }
     };
   });
 
@@ -406,8 +434,12 @@ export function PlotlyChart({
                 key={label}
                 type="button"
                 className="chip"
+                aria-pressed={activeRange === label}
                 disabled={phase !== 'ready'}
-                onClick={() => plotly && plotRef.current && void plotly.relayout(plotRef.current, { 'xaxis.range': range })}
+                onClick={() => {
+                  setActiveRange(label);
+                  if (plotly && plotRef.current) void plotly.relayout(plotRef.current, { 'xaxis.range': range });
+                }}
               >
                 {label}
               </button>

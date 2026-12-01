@@ -77,6 +77,14 @@ describe('the curve', () => {
     expect(marks.textposition).toEqual(['top right', 'top left']);
   });
 
+  test('on a narrow phone screen, two crossing labels stagger vertically so they do not collide', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 340 } as DOMRect);
+    const { data } = await draw();
+    const marks = data.find((t) => t.name === 'Crosses the flag line');
+    expect(marks.textposition).toEqual(['top right', 'bottom left']);
+    vi.restoreAllMocks();
+  });
+
   test('flagged amounts are orange triangles and the others blue circles, so the shape says it as well as the colour', async () => {
     const { data } = await draw();
     expect(data[0].marker.symbol).toEqual(baseline.flags.map((f) => (f ? 'triangle-up' : 'circle')));
