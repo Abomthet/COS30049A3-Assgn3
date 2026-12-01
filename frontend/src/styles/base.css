@@ -2975,6 +2975,121 @@ select.text-input {
   margin-top: 10px;
   font-size: 0.78rem;
 }
+/* G1 style switcher & Style 1 calendar heatmap preview. */
+.g1-style-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 6px 0 4px;
+}
+.g1-style-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.g1-style-bar .chip {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.84rem;
+}
+@media (pointer: coarse) {
+  .g1-style-bar .chip {
+    min-height: 44px;
+  }
+}
+.g1-cal-wrap {
+  margin-top: 12px;
+}
+.g1-cal-scroll {
+  overflow-x: auto;
+  padding: 6px 0 10px;
+}
+.g1-cal-svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.g1-cal-label {
+  fill: var(--axis-ink);
+  font-size: 10.5px;
+  font-family: var(--font-sans);
+}
+.g1-cal-cell {
+  transition: opacity 120ms ease, stroke 120ms ease;
+}
+.g1-cal-cell.is-empty {
+  fill: color-mix(in srgb, var(--border) 48%, transparent);
+}
+.g1-cal-cell.is-l1 {
+  fill: color-mix(in srgb, var(--series-1) 28%, var(--surface-2));
+  cursor: pointer;
+}
+.g1-cal-cell.is-l2 {
+  fill: color-mix(in srgb, var(--series-1) 56%, var(--surface-2));
+  cursor: pointer;
+}
+.g1-cal-cell.is-l3 {
+  fill: var(--series-1);
+  cursor: pointer;
+}
+.g1-cal-cell.is-flagged {
+  fill: var(--series-2);
+  cursor: pointer;
+}
+.g1-cal-cell:not(.is-empty):hover,
+.g1-cal-cell:not(.is-empty):focus-visible {
+  stroke: var(--text);
+  stroke-width: 1.4px;
+  outline: none;
+}
+.g1-cal-dot {
+  fill: var(--surface);
+}
+.g1-cal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 6px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.g1-cal-status {
+  min-height: 1.3em;
+}
+.g1-cal-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.g1-cal-swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+.g1-cal-swatch.is-empty {
+  background: color-mix(in srgb, var(--border) 48%, transparent);
+}
+.g1-cal-swatch.is-l1 {
+  background: color-mix(in srgb, var(--series-1) 28%, var(--surface-2));
+}
+.g1-cal-swatch.is-l2 {
+  background: color-mix(in srgb, var(--series-1) 56%, var(--surface-2));
+}
+.g1-cal-swatch.is-l3 {
+  background: var(--series-1);
+}
+.g1-cal-swatch.is-flagged {
+  background: var(--series-2);
+}
+.g1-cal-sep {
+  margin: 0 4px;
+}
 .star-button {
   border-radius: 999px;
 }
