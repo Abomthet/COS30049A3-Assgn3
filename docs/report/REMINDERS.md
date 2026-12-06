@@ -9,7 +9,7 @@ Claude fixes the report-text items (see "Being fixed by Claude" below). These ne
    Put the unlisted YouTube URL there (test it in a logged-out window), or "submitted as MP4 on Canvas (<filename>)".
    Also create `group-name-video-link.txt` with the same link. The brief: an inaccessible video zeroes most components.
    *Marker: the single most valuable change.*
-2. **Tutor's AI permission in writing** — Appendix I says the tutor allowed AI in person on 12 Nov. The brief forbids
+2. ✅ **Done (user, 6 Dec): written permission obtained, covered in the submitted report.** ~~Tutor's AI permission in writing~~ — Appendix I says the tutor allowed AI in person on 12 Nov. The brief forbids
    AI-generated content, and Appendix I admits generated code and report text → academic-integrity risk. Get an email
    from the tutor stating the scope, quote it with its date in Appendix I (or attach it). Do not weaken the disclosure.
 3. **Each member's own contribution** — add a paragraph to Appendix I naming what each member personally designed,
@@ -38,3 +38,17 @@ Claude fixes the report-text items (see "Being fixed by Claude" below). These ne
   D-A3-11, commit hashes, repo paths) explained or removed; E/V/G ID scheme introduced once; jargon glossed (plants,
   parity, warm/cold, flag line); cite A1/A2 reports, Esplora, Base58Check, test tools, SQLite; Lai/Pedregosa entries;
   conclusion shows practical value with the running example (3 of 377 flagged); pointer to Appendix I from §1.
+
+## Second blind marking (6 Dec, report a791d08): 4.5 / 5 (Formatting 0.5, Architecture 2, API docs 2 secure)
+Formatting held at 0.5 by the cover video placeholder and the Word-pasted Appendices G/H. Open items found:
+- Body text (Claude can fix if wanted): threshold contradiction (settings.json bundled vs "front end holds no threshold");
+  E8 example reason order (F4 decides 5.9755, F1 listed first); cache "28 entries" vs 9 methods; §3.3 vs §4.2 time rules;
+  E8 278 ms vs E9 205 ms unexplained; leftover codes ("text150m" in E12 example, "milestone 3 record", "Mod-10 not built",
+  codes inside Figure 4); define "A2" and "Predictor"; Figure 5 before Figure 4; Table 1 splits a sentence; Figure 2
+  crops cut mid-word; repetitions (limitation line ×4 in body, 503 starting/down, middleware list, 250 ms, 400 vs 422);
+  cite the 21,000,000 BTC cap; reference entries for the AI tools; Pedregosa vs Lai author style; one sentence tying the
+  topic to the brief's focus area; a "challenges" line in the conclusion.
+- Teammates (App. G/H), beyond the typos above: T4 address given as JSON body (it is a path parameter); T6 404 message
+  differs from E4's; T3 shows old "extended back to reach 20" wording; B6 "502 from the backend" contradicts Table 4
+  (that 502 is the Vite proxy); add a dated note "recorded 15–17 Nov on an earlier build"; author to confirm the phrases
+  "the uploaded project's video test plan" and "The repository's reference data…" are their own wording.
