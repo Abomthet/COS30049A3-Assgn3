@@ -413,6 +413,7 @@ in one place.\par}
 400 & \code{invalid} & A value is malformed or out of range; \code{fields[]} names each one.\\
 403 & \code{disabled} & Live lookup is switched off on this server.\\
 404 & \code{not\_found}, \code{unsupported} & The transaction, lookup or path is unknown, or the address is valid but not in the snapshot (with three example addresses).\\
+405 & \code{invalid} & Method not allowed on this path; \code{Allow} lists the accepted methods.\\
 409 & \code{conflict} & The watchlist is full, a lookup for that address is already running, or a snapshot address cannot be forgotten.\\
 413 & \code{too\_large} & The request body is over the size limit.\\
 415 & \code{invalid} & The request body is not JSON.\\
@@ -503,9 +504,9 @@ npm run e2e                              # browser tests (Chromium, Firefox, Web
 {\raggedright \code{GET /api/health} on port 8000 shows the service state. Live lookup is off by default; setting \code{EXPLORER\_LIVE\_LOOKUP=on} turns it on.\par}
 
 \section{Testing summary}\label{app:testing}
-\textbf{Automated tests.} The back end has \TESTSBACKEND{} pytest tests (pytest-dev n.d.), which run with warnings as errors. The front end has
+\textbf{Automated tests.} The back end's pytest suite (\TESTSBACKEND{} passed, 2 skipped; pytest-dev n.d.) runs with warnings as errors. The front end has
 \TESTSFRONTEND{} Vitest tests (Vitest n.d.). Playwright browser tests (Microsoft n.d.a) of six user journeys, run in Chromium, Firefox and WebKit at 390, 820
-and 1280~px wide, last ran in full on 21 November 2026 (recorded in the project's test log): 462 passed, 42 skipped by design and 0 failed. That was before the chart restyle of 1 December. The unit and API suites were re-run on 6 December 2026: \TESTSBACKEND{} back-end and \TESTSFRONTEND{} front-end tests passed.
+and 1280~px wide, last ran in full on 21 November 2026 (recorded in the project's test log): 462 passed, 42 skipped by design and 0 failed. That was before the chart restyle of 1 December. The unit and API suites were re-run on 6 December 2026: back end \TESTSBACKEND{} passed, 2 skipped; front end \TESTSFRONTEND{} passed.
 
 \textbf{Documented manual tests.} Team members tested the running system by hand and recorded each test with its input,
 expected result, the screenshot or response, and the outcome. All 14 passed. Their records follow unchanged as
