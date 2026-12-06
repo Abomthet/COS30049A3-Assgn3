@@ -1,0 +1,38 @@
+\section{AI Model Integration}\label{sec:ai-integration}
+
+\subsection{The Assignment 2 model in brief}
+Assignment~2 scores each transaction of an address against \emph{that address's own earlier history}. It computes four features:
+F1 Size (the amount received or sent, in BTC), F2 Burst (earlier transactions in the previous 7 days), F3 Gap (hours since the previous transaction)
+and F4 Relative size (the amount divided by the address's usual amount in the same direction). Each is compared with the same address's earlier
+transactions (the previous 30 days, extended back to reach 20) as a robust z-score: the distance from the median in units of the scaled median absolute
+deviation, which one extreme value cannot distort (Bl\'azquez-Garc\'ia et al.\ 2022). A transaction is scored only once the address has at least 10 earlier transactions over 14 days,
+and only strictly earlier transactions count. The baseline's score is the largest $|z|$ over F1--F4, and the transaction is \emph{flagged} when it reaches \textbf{5.0}, the threshold
+Assignment~2 tuned on its tuning plants.
+Assignment~2 compared nine methods (statistical, clustering, outlier-detection, regression and fusion methods, and TxGPT, a small transformer) on transactions it planted into held-out histories, since real addresses have no labels (Lai et al.\ 2021). The baseline reached a mean planted recall of 0.655
+(spike 0.744, burst 0.381, dormant 0.840 on its own data) against 0.682 for fusion, a gap too small to be significant, so the team chose the baseline: its reasons map directly to the four features.
+
+\subsection{How the model is integrated}
+Assignment~2's runtime (\texttt{backend/explorer}, \texttt{lm}, \texttt{models}, \texttt{data}) is copied in read-only from its tagged commit by \texttt{tools/vendor\_a2.py}.
+\texttt{A2\_VENDOR.json} holds the SHA-256 of every file, and \texttt{vendor\_a2.py --check} and a test recompute them, so the service runs the model that was evaluated. Nothing is retrained. Every change for the web lives in \texttt{backend/app/} and is listed in \texttt{backend/MODIFICATIONS.md}. The \texttt{Predictor} loads once at start-up and all requests share it read-only (Section~\ref{sec:backend}).
+
+\textbf{Preprocessing.} A request passes four steps before the model sees it.
+(1)~\emph{Validation}: types, ranges and the time are checked, and one 400 names every bad field.
+(2)~\emph{Address check}: the address must be one of the 28 snapshot addresses, otherwise 404.
+(3)~\emph{Conversion}: for a what-if, the amount in BTC becomes satoshis, the direction decides whether it is received or sent, and the time is normalised to UTC. A2's own code builds the features of this
+hypothetical transaction from the address's real transactions before that time.
+(4)~\emph{History rule}: with fewer than 10 earlier transactions over 14 days the answer is 422, with the counts and the first day that could be scored (Mod-6).
+TxGPT's scores for the snapshot were computed in advance, so it cannot score new input; the response lists it under \texttt{notAvailable}.
+
+\textbf{Postprocessing.} The score becomes \texttt{flagged} only against the threshold the API serves (E2: 5.0), so the front end holds no threshold of its own.
+The reasons come from A2's own choice of features, in the same order, as structured items \texttt{\{feature, label, level, valueText, usualText\}}. Because A2's files are hash-locked, the web layer rewords A2's text on its way out:
+amounts have eight decimals, F4's label says the direction, and method names are short (Mod-12, 19--21). One large \texttt{score\_address} result is sliced into the timeline, a page of rows and one transaction (Mod-3).
+The limitation line (\limitation) is attached to every flag and to every row of every CSV and JSON export; the service checks its shared wording file against the banned-word list at start-up.
+The optional Assistant (E12) may phrase an explanation only if A2's guardrail accepts it; otherwise the template text is returned (Mod-9).
+
+\textbf{Speed.} A cache holds one scored result per (method, address), 28 entries of about 50~MB, so a warm timeline takes 1.5~ms against 57--102~ms cold (Mod-2); a curve of 41 amounts is scored from one batched feature build in about 0.2~s instead of about 12~s (Mod-5). Appendix~\ref{app:mods} lists every modification.
+In the team's measurement run (Apple M5, 15 repeats, commit \texttt{2339d66}) a what-if (E8) took a median of 278~ms and a curve (E9) 205~ms for the running example, inside the budgets of 700~ms and 1.5~s.
+
+
+\textbf{Parity tests.} The service must return what Assignment~2 returns. For all 28 addresses, a test rebuilds A2's \texttt{score\_address} output from the timeline, rows and transaction the API serves,
+and checks each of the nine methods' flags and scores. A second test compares every method's score and flag from the batched curve with a single what-if call over six addresses, both directions,
+within $10^{-12}$ (never \texttt{==}); planted bugs are shown to make it fail.

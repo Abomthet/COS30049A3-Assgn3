@@ -462,7 +462,7 @@ def architecture() -> Figure:
     f.box("a_lm", 3.4, 6.65, -14.73, -15.93, "ml", ["**`lm/`**", "the Assistant writer's", "modules (PyTorch)"])
     f.box("a_models", 0.0, 3.25, -16.05, -17.25, "ml", ["**`models/`**", "nine saved methods", "(`.joblib`, `.json`)"])
     f.box("a_data", 3.4, 6.65, -16.05, -17.25, "ml", ["**`data/`**, **`reports/`**", "the snapshot's tables,", "A2's test results"])
-    f.label(-0.2, -17.72, "Hashes: `A2_VENDOR.json` holds the SHA-256 of 49 files · `tools/vendor_a2.py --check` · A2 commit `aa56a26` (tag v1.0)", "west", size="sc")
+    f.label(-0.2, -17.72, "Hashes: `A2_VENDOR.json` holds the SHA-256 of 50 files · `tools/vendor_a2.py --check` · A2 commit `aa56a26` (tag v1.0)", "west", size="sc")
     f.label(-0.2, -18.05, "V3 and V4 call E12 through the Assistant panel (S-05); prepared answers need no weights. The live lookup (E16–E20, the V8 dialog) is off by default (`EXPLORER_LIVE_LOOKUP`).", "west", size="sc")
     f.box("esplora", 7.1, 9.9, -14.2, -15.7, "plain", ["**Esplora API**", "live lookup", "**S-09, optional**", "!sc (off by default)"], dashed=True)
     f.arrow([(9.3, -14.2), (9.3, -13.22)], "opt", "live lookup -> services (S-09, optional; off by default)")

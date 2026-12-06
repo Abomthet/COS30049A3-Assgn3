@@ -1,0 +1,19 @@
+\section{Introduction}\label{sec:introduction}
+An active Bitcoin address can have hundreds of transactions, and reading them one by one to find the few that do not fit
+the address's usual behaviour is slow and error-prone. The people who face this task are student researchers learning
+how blockchain activity looks, and compliance or blockchain analysts deciding where to look first.
+
+The \emph{Bitcoin Address Activity Explorer} lets a user pick an address, see its activity day by day, and see which
+transactions are unusual \emph{for that address}; a ``what-if'' tool shows whether a transaction of a chosen amount,
+direction and time would be flagged. It builds on Assignment~1, which designed the screens and the API and produced the
+React prototype, and on Assignment~2, which collected a snapshot of 28 addresses and 7,966 transactions (22 October
+2026) and built nine scoring methods around one frozen \code{Predictor}. Assignment~3 adds a FastAPI service and
+connects the prototype to it, without retraining anything.
+
+The claim is deliberately narrow. Anomaly detection finds patterns that do not conform to expected behaviour, and such
+patterns arise for many reasons, so a person must interpret them (Chandola, Banerjee and Kumar 2009). Every flag and
+every export row therefore carries one line: \limitation{}
+
+Section~\ref{sec:architecture} describes the architecture and the reasons for each technology,
+Section~\ref{sec:frontend} the front end, Section~\ref{sec:backend} the back end and its API,
+Section~\ref{sec:ai-integration} the model integration, and Section~\ref{sec:conclusion} concludes.

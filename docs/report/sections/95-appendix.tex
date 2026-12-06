@@ -1,0 +1,216 @@
+\providecommand{\TESTSBACKEND}{[n]}\providecommand{\TESTSFRONTEND}{[n]}
+
+\section{Complete endpoint reference}\label{app:endpoints}
+All 20 endpoints under \path{/api}, checked against \code{backend/openapi.json}, which the service generates from its own
+code. IDs E1--E20 are the ones used in Section~\ref{sec:backend}. Success codes are 2xx and 3xx; 304 is returned when an
+\code{If-None-Match} header matches the \code{ETag} of an unchanged snapshot response. The error body is described in
+Appendix~\ref{app:errors}. E6, E8, E14 and E15 are documented in full, with examples, in Section~\ref{sec:backend}; the generated reference
+\code{docs/report-material/api-reference.md} covers all 20.
+
+\begin{longtable}{@{}l l L{4.7cm} L{3.9cm} L{1.5cm} L{2.2cm}@{}}
+\caption{Every endpoint of the Explorer API.}\label{tab:allendpoints}\\
+\toprule \textbf{ID} & \textbf{Method} & \textbf{Path} & \textbf{Purpose} & \textbf{Success} & \textbf{Errors}\\ \midrule
+\endfirsthead
+\toprule \textbf{ID} & \textbf{Method} & \textbf{Path} & \textbf{Purpose} & \textbf{Success} & \textbf{Errors}\\ \midrule
+\endhead
+\bottomrule
+\endfoot
+E1 & GET & \path{/api/health} & Is the service ready, and what has it loaded & 200 & 503 \\
+E2 & GET & \path{/api/config} & Limits, thresholds, names and capabilities & 200, 304 & 503 \\
+E3 & GET & \path{/api/addresses} & The addresses that can be opened, with counts & 200, 304 & 400, 503 \\
+E4 & POST & \path{/api/lookup} & Whether a typed address is supported & 200 & 400, 404, 413, 415, 503 \\
+E5 & GET & \path{/api/addresses/{address}/timeline} & Per-day counts, totals, range and history status & 200, 304 & 400, 404, 503 \\
+E6 & GET & \path{/api/addresses/{address}/transactions} & A filtered, sorted page of transaction rows & 200, 304 & 400, 404, 503 \\
+E7 & GET & \path{/api/transactions/{txid}} & One transaction: facts, features, reason and every method's verdict & 200, 304 & 400, 404, 422, 503 \\
+E8 & POST & \path{/api/addresses/{address}/what-if} & A hypothetical transaction's verdict from every model that can score it & 200 & 400, 404, 413, 415, 422, 503 \\
+E9 & POST & \path{/api/addresses/{address}/what-if/curve} & Scores over a range of amounts, from one feature build & 200 & 400, 404, 413, 415, 422, 503 \\
+E10 & GET & \path{/api/addresses/{address}/export} & The scored transactions as a CSV or JSON file & 200, 304 & 400, 404, 503 \\
+E11 & GET & \path{/api/methods} & The methods, their thresholds and test results & 200, 304 & 503 \\
+E12 & POST & \path{/api/explanations} & The Assistant's guarded explanation of a transaction, or the template & 200 & 400, 404, 413, 415, 422, 429, 503 \\
+E13 & GET & \path{/api/watchlist} & The watched addresses with labels and notes & 200 & 503 \\
+E14 & PUT & \path{/api/watchlist/{address}} & Adds an address to the watchlist, or replaces its label and note & 200, 201 & 400, 404, 409, 413, 415, 503 \\
+E15 & DELETE & \path{/api/watchlist/{address}} & Removes an address from the watchlist & 204 & 400, 404, 503 \\
+E16 & POST & \path{/api/live/lookups} & Starts a live lookup of an address outside the snapshot & 200, 202 & 400, 403, 404, 409, 413, 415, 429, 502, 503, 504 \\
+E17 & GET & \path{/api/live/lookups/{lookup_id}} & A live lookup's status and progress & 200 & 403, 404, 503 \\
+E18 & GET & \path{/api/live/lookups/{lookup_id}/events} & A live lookup's progress as server-sent events & 200 & 403, 404, 503 \\
+E19 & DELETE & \path{/api/live/lookups/{lookup_id}} & Cancels a live lookup & 204 & 403, 404, 503 \\
+E20 & DELETE & \path{/api/addresses/{address}} & Forgets a fetched address & 204 & 400, 403, 404, 409, 503 \\
+\end{longtable}
+
+\section{Error body and status codes}\label{app:errors}
+{\raggedright Every failure, from any endpoint, has the same JSON body (\code{backend/app/schemas/errors.py}). \code{status} is for code,
+\code{message} and \code{hint} are plain words that are safe to show, \code{fields[]} lists each form field at fault
+(\code{name}, \code{message}) and \code{requestId} matches the server's log line. Some statuses add keys:
+\code{examples} and \code{canLookupLive} with \code{unsupported}; \code{transaction}, \code{history} and
+\code{firstScoredDate} with \code{insufficient\_history}. A body never contains a stack trace, a file path or an echo of the
+input. Validation faults answer 400, not FastAPI's default 422, so that 422 keeps one meaning: too little history
+(Mod-8 in Appendix~\ref{app:mods}).\par}
+
+\begin{longtable}{@{}l L{4.6cm} L{10.2cm}@{}}
+\caption{HTTP status codes and the \code{status} value that comes with them.}\label{tab:statuses}\\
+\toprule \textbf{HTTP} & \textbf{\code{status}} & \textbf{Meaning}\\ \midrule
+\endfirsthead
+\toprule \textbf{HTTP} & \textbf{\code{status}} & \textbf{Meaning}\\ \midrule
+\endhead
+\bottomrule
+\endfoot
+304 & (no body) & The cached copy is still valid.\\
+400 & \code{invalid} & A value is malformed or out of range; \code{fields[]} names each one.\\
+403 & \code{disabled} & Live lookup is switched off on this server.\\
+404 & \code{not\_found}, \code{unsupported} & The transaction, lookup or path is unknown, or the address is valid but not in the snapshot (with three example addresses).\\
+409 & \code{conflict} & The watchlist is full, a lookup for that address is already running, or a snapshot address cannot be forgotten.\\
+413 & \code{too\_large} & The request body is over the size limit.\\
+415 & \code{invalid} & The request body is not JSON.\\
+422 & \code{insufficient\_history} & Too little earlier history to score (the only use of 422).\\
+429 & \code{rate\_limited} & The Assistant is writing another answer, or too many live lookups; wait \code{Retry-After} seconds.\\
+502 & \code{upstream\_error} & The public blockchain service answered with an error.\\
+503 & \code{unavailable} & The models are still loading or a data file is missing.\\
+504 & \code{upstream\_timeout} & The public blockchain service did not answer in time.\\
+\end{longtable}
+\code{server\_error} (500) is the fallback for an unexpected fault.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\textwidth]{request-lifecycle.pdf}
+\caption{One GET request through the middleware to the cache and back (with \code{ETag} and 304), and the error path. Source: the team's own diagram.}\label{fig:lifecycle}
+\end{figure}
+
+\section{The path of one what-if request}\label{app:whatif}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{whatif-flow.pdf}
+\caption{A what-if request from the form to the verdict. Source: the team's own diagram.}\label{fig:whatifflow}
+\end{figure}
+The form checks the amount in the browser, so an invalid value never leaves the page. The server then checks it again,
+builds the features of the hypothetical transaction from the address's earlier history, scores it with every method that
+can score new input, and returns each verdict with the flag threshold of 5.0 from E2.
+
+\section{Changes made for web deployment}\label{app:mods}
+Assignment~2's runtime is copied unchanged and protected by hashes (\code{backend/A2\_VENDOR.json}). Every change made
+for the web is in \code{backend/app/} and is listed in \code{backend/MODIFICATIONS.md}, with the test that covers it; the
+table gives each change in short form. Mod-10 was planned and not built.
+
+\begin{longtable}{@{}L{1.5cm} L{7.7cm} L{6.3cm}@{}}
+\caption{Modifications for the web (from \code{backend/MODIFICATIONS.md}).}\label{tab:allmods}\\
+\toprule \textbf{No.} & \textbf{Change} & \textbf{Reason}\\ \midrule
+\endfirsthead
+\toprule \textbf{No.} & \textbf{Change} & \textbf{Reason}\\ \midrule
+\endhead
+\bottomrule
+\endfoot
+(config) & \code{settings.json} gains a \code{web} block (limits, sizes, time limits); all other keys are Assignment~2's. & The web tier needs numbers of its own, and the front end reads them from E2.\\
+Mod-1 & The \code{Predictor} loads once, in the background at start-up, and is shared read-only; E1 answers 503 until it is loaded. & A request must not pay the load of about a second.\\
+Mod-2 & A per-address cache of \code{score\_address} results, one entry per (method, address), warmed in the background. & Repeat views answer from memory (E5 1.5~ms warm against 57 to 102~ms cold).\\
+Mod-3 & One scored result (up to 2~MB) is cut into the timeline (E5), a page of rows (E6) and one transaction (E7). & A view needs a few kB, not the whole result.\\
+Mod-4 & An address with too little history gets an unscored timeline and rows; an unscorable transaction answers 422 with its facts. & The screen should still list those transactions.\\
+Mod-5 & A batched feature build scores many what-if amounts in one call (E9); E8 stays \code{score\_what\_if}. & A curve of 41 amounts would take about 12~s one by one, and takes about 0.2~s batched.\\
+Mod-6 & A what-if that cannot be scored answers 422 with the history counts and the first day that could be scored; a time too far ahead answers 400. & Assignment~1's meaning of 422; the form can name a date that works.\\
+Mod-7 & \code{method=} gives a request a \code{Predictor} that shares the loaded tables and differs in the deciding method. & The user chooses which method decides.\\
+(http) & \code{ETag} with 304 on snapshot GETs; a body over the size limit answers 413. & A repeat request costs a 304; large bodies are refused before parsing.\\
+Mod-8 & The package's exceptions become 404, 422, 400 and 503 in \code{core/errors.py} only; validation errors answer 400. & One error body and one meaning for 422.\\
+Mod-9 & The optional Assistant service (E12) loads on first use, writes one answer at a time (429 otherwise), caches answers, and keeps Assignment~2's guardrail. & A web service must not fail without an optional 610~MB file, or show text no check has judged.\\
+Mod-11 & Assignment~2's frozen models are applied to a fetched address by the route Assignment~2 used for held-out data (live lookup, E16--E20). & Live lookup must not change Assignment~2's results; a snapshot address scores as before.\\
+Mod-12 & Two of Assignment~2's explanation headlines are reworded and every BTC amount gets eight decimals. & The text repeated itself and disagreed with the screen.\\
+Mod-13 & A 400 names every field at fault across both validation layers. & A request reported only one of two faults.\\
+Mod-14 & Sorting by amount orders by size, not by signed value. & ``Largest first'' listed every received transaction first.\\
+Mod-15 & A tool precomputes guarded Assistant answers for the snapshot's flagged transactions. & Explanations read as written without the 610~MB weights.\\
+Mod-16 & The five \code{lm} modules the Assistant needs are vendored with hashes; a separate requirements file adds PyTorch. & The first copy lacked what the Assistant imports.\\
+Mod-17 & Validation messages name the fault by type and limit (``Must be text.''). & A number sent as text was told its length was wrong.\\
+Mod-18 & A comparison line that contradicted itself when fewer than 20 earlier transactions exist is reworded. & The line gave a window that could not be reached.\\
+Mod-19 & The limitation line lives in one shared file read by both tiers; it appears in the flag box and in every export row. & One sentence everywhere; Assignment~2's files are hash-locked.\\
+Mod-20 & E7 and E8 gain structured \code{reasons} and a shorter web \code{explanation}. & Both tiers show the same figures; the front end formats no number.\\
+Mod-21 & Every response carries the short method names; E11 adds long names for the Models page. & One consistent set of names.\\
+Mod-22 & E16 refuses a snapshot address with 409. & Found in review: a snapshot address could be fetched and listed twice.\\
+Mod-23 & A missing or corrupt cache file drops only its own address. & One bad file made list endpoints fail for every address.\\
+\end{longtable}
+
+\section{Running the application}\label{app:run}
+Needs conda (Python 3.11) and Node.js 22 or later (\code{README.md}). Back end, from the repository root:
+\begin{lstlisting}[language={}]
+cd backend
+conda env create -f environment.yml && conda activate cos30049-a3
+uvicorn app.main:app --port 8000         # ready about one second after the start
+python -m pytest -q                      # full suite, about 2 minutes ("-m 'not slow'" is quicker)
+python tools/vendor_a2.py --check        # from the repository root: Assignment 2's files are unchanged
+\end{lstlisting}
+Without conda: Python 3.11, then \code{pip install -r requirements.txt} in \code{backend/}. Front end, in a second terminal:
+\begin{lstlisting}[language={}]
+cd frontend
+npm ci
+npm run dev                              # open http://localhost:5173; /api is proxied to port 8000
+npm test                                 # unit tests
+npm run e2e                              # browser tests (Chromium, Firefox, WebKit)
+\end{lstlisting}
+{\raggedright \code{GET /api/health} on port 8000 shows the service state. Live lookup is off by default; setting \code{EXPLORER\_LIVE\_LOOKUP=on} turns it on.\par}
+
+\section{Testing summary}\label{app:testing}
+\textbf{Automated tests.} The back end has \TESTSBACKEND{} pytest tests, which run with warnings as errors. The front end has
+\TESTSFRONTEND{} Vitest tests. Playwright browser tests of six user journeys, run in Chromium, Firefox and WebKit at 390, 820
+and 1280~px wide, last gave 462 passed, 42 skipped by design and 0 failed on 21 November 2026 (the milestone 3 record,
+\code{docs/TEST\_LOG.md}).
+
+\textbf{Documented manual tests.} Team members tested the running system by hand and recorded each test with its input,
+expected result, the screenshot or response, and the outcome. All 14 passed. Their records follow unchanged as
+Appendices~\ref{app:backend-tests} and~\ref{app:integration-tests}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The 14 documented manual tests (8 back-end API tests, Appendix~\ref{app:backend-tests}; 6 front-end--back-end integration tests, Appendix~\ref{app:integration-tests}).}\label{tab:manual}
+\begin{tabular}{@{}l L{4.8cm} L{7.0cm} l@{}}
+\toprule \textbf{ID} & \textbf{Test} & \textbf{Endpoint or feature} & \textbf{Result}\\ \midrule
+T1 & Valid address & POST \path{/api/lookup} & Pass\\
+T2 & Valid transaction timeline & GET \path{/api/addresses/{address}/timeline} & Pass\\
+T3 & Transaction detail and model verdict & GET \path{/api/transactions/{txid}} & Pass\\
+T4 & AI what-if prediction & POST \path{/api/addresses/{address}/what-if} & Pass\\
+T5 & Invalid Bitcoin address & POST \path{/api/lookup} (400) & Pass\\
+T6 & Valid but unsupported address & POST \path{/api/lookup} (404) & Pass\\
+T7 & Negative prediction amount & POST \path{/api/addresses/{address}/what-if} (400) & Pass\\
+T8 & Insufficient transaction history & POST \path{/api/addresses/{address}/what-if} (422) & Pass\\
+\midrule
+B1 & Successful address lookup & Front end opens the address page and chart from the snapshot & Pass\\
+B2 & AI what-if prediction & What-if lab: a flagged 0.05~BTC outgoing case and a small unflagged one & Pass\\
+B3 & Invalid Bitcoin address & Browser validation; no request sent & Pass\\
+B4 & Unsupported Bitcoin address & Clear message for the 404 & Pass\\
+B5 & Invalid what-if amounts & Browser refuses $-1$, text, 9 decimals and 0; accepts 0.05 & Pass\\
+B6 & Server failure and recovery & Service-status check, error shown, recovery after restart & Pass\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\clearpage
+\section{Back-end API testing}\label{app:backend-tests}
+This is the team's own test record for the back end, made with Swagger UI at \path{/docs}: eight tests of E4, E5, E7 and E8, each with its input, expected result, the response and the outcome. It follows unchanged.
+\includepdf[pages=-,scale=0.86,offset=0 -8pt,pagecommand={\thispagestyle{fancy}}]{appendix/appendix-g-backend-api-testing.pdf}
+
+\clearpage
+\section{Front-end--back-end integration testing}\label{app:integration-tests}
+This is the team's own test record for the whole system: six tests that drive the browser against the running back end, with the request and response seen in the browser's developer tools. It follows unchanged.
+\includepdf[pages=-,scale=0.86,offset=0 -8pt,pagecommand={\thispagestyle{fancy}}]{appendix/appendix-h-integration-testing.pdf}
+
+\clearpage
+\section{Acknowledgement of generative AI use}\label{app:ai}
+\textbf{The rule and what we were told.} The Assignment~3 brief permits generative AI for learning, idea generation and
+debugging, forbids using it to generate content, and requires all use to be acknowledged. On 12 November 2026 our tutor told
+Cao Tri Tran in person that AI use for this project was acceptable.
+
+\textbf{What we used.} Claude Code (Anthropic) was used from 11 November to 6 December 2026, in 60 logged sessions, all run by
+Cao Tri Tran. A lead model (Claude Opus 5.5) planned the work, wrote task descriptions, reviewed each change and ran the
+checks. Smaller models did bounded tasks under that review: Claude Sonnet 5.5 for features and tests, Claude Haiku 5.5 for
+mechanical work, and one Claude Fable 5.2 subagent for the first architecture figures (13 November). One session on 1 December
+used Antigravity (Gemini) for the visual remake of the charts. Each session is a row in \code{docs/AI\_USE\_LOG.md}, with the
+date, member, tool and model, purpose, where the output went, and how it was checked.
+
+\textbf{What it produced.} Claude Code generated most of the application's source code, the tests and much of the documentation
+under review, working from the team's delivery plan: the FastAPI back end around Assignment~2's unchanged models, the React front
+end, the pytest, Vitest and Playwright tests, the README and licence list, the screenshots and the architecture figures. Assignment~2's
+model code and saved models were copied unchanged and checked by hash; nothing was retrained or altered.
+
+\textbf{This report.} The text of this report was drafted on 6 December 2026 by Claude Code (Claude Opus 5.5 lead, with
+Claude Sonnet 5.5 and Claude Haiku 5.5 subagents). It was written from the team members' own drafts: the introduction,
+data-visualisation and conclusion draft; Minh Khang Nguyen's working draft of Sections 2 and 3; the back-end and API documentation
+draft; and the Appendix G and H test records, which are included unchanged. Claude Code also refreshed the screenshots and test counts and
+checked each statement against the code and measurement files. The team reviewed the result before submission.
+
+\textbf{How we checked it.} The test suites ran on a clean copy of each commit before it was pushed, and claims in the AI's
+own reports were checked against the code and test results; several were found wrong and corrected. Milestone gates were run from a
+fresh clone (\code{docs/TEST\_LOG.md}).

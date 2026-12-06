@@ -1,0 +1,139 @@
+\providecommand{\TESTSBACKEND}{[n]}
+\section{Back-End Implementation}\label{sec:backend}
+
+\subsection{FastAPI server setup}
+The back end is a FastAPI service (FastAPI 0.162.4, Pydantic 2.14.3, Uvicorn 0.54.0, Python 3.11) that wraps Assignment~2's
+\texttt{Predictor} and serves 20 JSON operations under \texttt{/api} (Ramírez n.d.; Pydantic n.d.; Encode n.d.). We start it with
+\texttt{uvicorn app.main:app --port 8000}.
+We chose FastAPI for four reasons.
+(1)~It validates input from type hints through Pydantic, so a rule is written once and enforced on every request.
+(2)~It generates the OpenAPI 3.1 schema (OpenAPI Initiative 2021) and the Swagger page at \texttt{/docs} from the same code, so the documentation
+cannot drift from the implementation; the front end generates its TypeScript types from the exported \texttt{openapi.json}.
+(3)~It is asynchronous, so a slow job never blocks other requests.
+(4)~It is Python, so it loads Assignment~2's pickled scikit-learn models directly (Pedregosa et al. 2011), with the same pinned library versions.
+
+\textbf{Application factory and start-up.} \texttt{create\_app()} in \texttt{app/main.py} wires the service in one place. Its lifespan
+hook starts a background task that loads the \texttt{Predictor} on a worker thread, so the event loop stays free.
+Until the load ends, \texttt{GET /api/health} (E1) and every data endpoint answer 503, so the front end can tell ``starting'' from ``down''.
+The models load once and are shared read-only. A run for this report was ready 0.5~s after start. Five middleware layers wrap every request, outermost first:
+\emph{RequestContext} (an \texttt{X-Request-ID} on every response and one access-log line), \emph{CORS} (the front end's origins; GET, POST, PUT and DELETE only),
+\emph{BodyLimit} (413 over 10~kB), \emph{GZip} (bodies over 1~kB) and \emph{ETag} (a weak ETag on snapshot GETs, 304 when it matches).
+The code has four layers: thin routers in \texttt{app/api/}, business rules in \texttt{app/services/}, Pydantic models in \texttt{app/schemas/},
+and shared settings, errors and middleware in \texttt{app/core/}.
+
+\subsection{RESTful design, validation and error handling}
+Resources are nouns (\path{/addresses/{address}/transactions}, \path{/watchlist/{address}}), and the four methods follow
+RFC~9110 (Fielding, Nottingham and Reschke 2022). GET reads and is cacheable. POST submits data for processing: a what-if, an explanation or an address
+check is computed from the body and not stored. PUT creates or replaces a watchlist entry (201 new, 200 replaced; repeating it changes nothing). DELETE removes one (204).
+
+\textbf{Validation has three layers.} First, Pydantic checks types, enumerations and the shape of a body; unknown fields are refused.
+Second, service rules check the limits in \texttt{settings.json}, which E2 also serves so the form checks the same numbers: an amount from 0.00000001 to 21,000,000~BTC,
+a time at most five years after the address's last transaction, \texttt{pageSize} up to 200, a watchlist label up to 40 and a note up to 500 characters.
+\texttt{core/errors.py} runs both layers on one request, so a single \textbf{400} names every field at fault (Mod-13), and a user fixes all problems in one go.
+Third, the history rule: an address needs at least 10 earlier transactions over 14 days before a transaction can be scored, otherwise the answer is \textbf{422}.
+We use 400 for validation, not FastAPI's default 422, so that 422 keeps one meaning (``too little history'') and a client can read every 4xx by its \texttt{status} field.
+
+\textbf{One error module.} Services raise domain exceptions and never see HTTP. \texttt{app/core/errors.py} is the only place that maps them to a status code
+and builds the standard body \texttt{\{status, message, hint, fields[], requestId\}}. A body never carries a stack trace or a file path, and its \texttt{requestId} matches the server log line.
+
+\textbf{Status codes.} Every failure keeps one meaning: \textbf{400} \texttt{invalid} (a bad value; \texttt{fields[]} names each one), \textbf{404} \texttt{not\_found} or \texttt{unsupported} (an address outside the 28 in the snapshot; the body lists three that work), \textbf{409} \texttt{conflict} (for example a full watchlist), \textbf{413} and \textbf{415} (a body over 10~kB, or not JSON), \textbf{422} \texttt{insufficient\_history} (the body gives the counts), \textbf{429} \texttt{rate\_limited} (one Assistant answer is written at a time), \textbf{503} \texttt{unavailable} (models still loading), and \textbf{403}, \textbf{502} and \textbf{504} for the optional live lookup. A snapshot GET also answers \textbf{304} when the client's ETag still matches. Appendix~A gives every code per endpoint.
+
+\subsection{API endpoint documentation}
+The base URL is \texttt{http://localhost:8000}. Bodies are JSON with camelCase fields; there is no login.
+Table~\ref{tab:endpoints} lists all 20 operations; every one can also be tried at \texttt{/docs}. Every operation answers 503 while the models load; Appendix~A gives every error code.
+Four operations, one per HTTP method, are documented in full: E6 (GET, scored transactions), E8 (POST, the core prediction flow), E14 (PUT) and E15 (DELETE) (the watchlist).
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.0}
+\caption{All 20 endpoints (E1--E20). Success codes only; error codes are in Appendix~A.}\label{tab:endpoints}
+\begin{tabularx}{\textwidth}{@{}l l L{6.4cm} Y l@{}}
+\toprule
+ID & Method & Path & Purpose & Success \\
+\midrule
+E1 & GET & \path{/api/health} & Ready or starting (503 until the models load) & 200 \\
+E2 & GET & \path{/api/config} & Snapshot, limits, flag threshold & 200, 304 \\
+E3 & GET & \path{/api/addresses} & Addresses that can be opened, with counts & 200, 304 \\
+E4 & POST & \path{/api/lookup} & Check that a typed address is supported & 200 \\
+E5 & GET & \path{/api/addresses/{address}/timeline} & Per-day counts, totals, history status & 200, 304 \\
+E6 & GET & \path{/api/addresses/{address}/transactions} & Filtered, sorted, paged transactions & 200, 304 \\
+E7 & GET & \path{/api/transactions/{txid}} & One transaction: features, reasons, verdicts & 200, 304 \\
+E8 & POST & \path{/api/addresses/{address}/what-if} & Score a hypothetical transaction & 200 \\
+E9 & POST & \path{/api/addresses/{address}/what-if/curve} & Scores over a range of amounts & 200 \\
+E10 & GET & \path{/api/addresses/{address}/export} & Scored transactions as CSV or JSON & 200, 304 \\
+E11 & GET & \path{/api/methods} & The nine methods, thresholds, test results & 200, 304 \\
+E12 & POST & \path{/api/explanations} & Guarded Assistant text, or the template & 200 \\
+E13 & GET & \path{/api/watchlist} & Watched addresses with labels and notes & 200 \\
+E14 & PUT & \path{/api/watchlist/{address}} & Add or replace an entry & 201, 200 \\
+E15 & DELETE & \path{/api/watchlist/{address}} & Remove an entry & 204 \\
+E16 & POST & \path{/api/live/lookups} & Start a live lookup (off by default) & 202, 200 \\
+E17 & GET & \path{/api/live/lookups/{lookup_id}} & Lookup status and progress & 200 \\
+E18 & GET & \path{/api/live/lookups/{lookup_id}/events} & Same, as server-sent events & 200 \\
+E19 & DELETE & \path{/api/live/lookups/{lookup_id}} & Cancel a lookup & 204 \\
+E20 & DELETE & \path{/api/addresses/{address}} & Forget a fetched address & 204 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newcommand{\epdoc}[1]{\par\smallskip\noindent\textbf{#1}\par\nopagebreak\vspace{2pt}}
+
+\epdoc{E6: GET \texttt{/api/addresses/\{address\}/transactions}}
+{\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l Y@{}}
+Parameters & Path: \texttt{address} (one of the 28 snapshot addresses). Query, all optional: \texttt{date} (one UTC day, \texttt{YYYY-MM-DD}) or \texttt{from}/\texttt{to} (inclusive range; not with \texttt{date}); \texttt{status} (repeatable: \texttt{flagged}, \texttt{not-flagged}, \texttt{not-scored});
+\texttt{direction} (\texttt{in}, \texttt{out}, \texttt{none}); \texttt{sort} (\texttt{time} default, \texttt{amount}, \texttt{score}; \texttt{-} reverses); \texttt{method} (default \texttt{baseline});
+\texttt{page} ($\ge1$, default 1); \texttt{pageSize} (1--200, default 50). Request body: none. \\
+Response 200 & \texttt{\{address, date, transactions[\{txid, time, direction, netSats, status, score, mainReason, mainZ, flaggedBy\}], page, pageSize, total\}}; \texttt{score} is null if not scored. \\
+Other codes & 304 (matching \texttt{If-None-Match}); 400; 404; 503. \\
+\end{tabularx}}
+\begin{lstlisting}
+GET /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/transactions?status=flagged&sort=-score&pageSize=2
+200 {"address": "1Bbcsfxj...", "transactions": [{"txid": "c91d9fbb...3140", "time": "2024-07-11T03:32:50Z", "direction": "in",
+     "netSats": 111260, "status": "flagged", "score": 5.607, "mainReason": "Small for a received amount", ...}, ...], "total": 3}
+GET ...transactions?pageSize=999&status=bogus
+400 {"status": "invalid", "message": "Two values need correcting.", "hint": "Correct the values named below ...",
+     "fields": [{"name": "status", "message": "Must be ..."}, {"name": "pageSize", "message": "Must be at most 200."}], "requestId": "d70e..."}
+\end{lstlisting}
+
+\epdoc{E8: POST \texttt{/api/addresses/\{address\}/what-if}}
+{\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l Y@{}}
+Parameters & Path: \texttt{address}. Body (\texttt{application/json}), all fields required, unknown fields refused: \texttt{amountBtc} (number or decimal string, 0.00000001 to 21,000,000); \texttt{direction} (\texttt{"in"} or \texttt{"out"});
+\texttt{time} (ISO~8601 with a zone, at most five years after the address's last transaction). \\
+Response 200 & \texttt{\{scored, flagged, score, method\{id, name, flagAbsZ\}, features[\{id, name, value, usual, z, role\}], comparison[], reasons[\{feature, label, level, valueText, usualText\}],
+explanation, scores\{\}, flags\{\}, ranks\{\}, limitation, notAvailable[], \ldots\}}. \texttt{flagged} is true when \texttt{score} reaches \texttt{flagAbsZ} (5.0). \\
+Other codes & 400 (all bad fields named); 404; 413; 415; 422 (too little history before \texttt{time}; the body gives the counts and the first day that could be scored); 503. \\
+\end{tabularx}}
+\begin{lstlisting}
+POST /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/what-if
+{"amountBtc": 0.05, "direction": "out", "time": "2026-10-20T12:00:00Z"}
+200 {"scored": true, "flagged": true, "score": 5.9755,
+     "method": {"id": "baseline", "name": "Baseline", "flagAbsZ": 5.0, ...},
+     "features": [{"id": "F1", "name": "Size", "value": 0.05, "usual": 0.000525, "z": 5.880, "role": "flag"}, ...],
+     "reasons": [{"feature": "F1", "label": "Larger amount than usual", "level": "flag", "valueText": "0.05000000 BTC", ...}, ...],
+     "scores": {"baseline": 5.9755, "isolation_forest": 0.5565, ...}, "flags": {"baseline": true, ...},
+     "limitation": "Flagged as unusual for this address, not proof of wrongdoing.", "notAvailable": ["txgpt_method"], ...}
+\end{lstlisting}
+
+\epdoc{E14: PUT \texttt{/api/watchlist/\{address\}}}
+{\footnotesize\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l Y@{}}
+Parameters & Path: \texttt{address}. Body \texttt{\{label, note\}}, both optional text (default \texttt{""}); \texttt{label} up to 40 and \texttt{note} up to 500 characters; unknown fields refused. \\
+Response & \textbf{201 Created} for a new entry, \textbf{200 OK} when it replaces one: \texttt{\{address, label, note, addedAt, updatedAt, summary\{txCount, scoredCount, flaggedCount, history, \ldots\}\}}. \\
+Other codes & 400 (for example a \texttt{note} that is not text); 404; 409 (the list already holds 200 entries); 413; 415; 503. \\
+\end{tabularx}}
+\begin{lstlisting}
+PUT /api/watchlist/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz
+{"label": "Running example", "note": "Report example"}
+201 {"address": "1Bbcsfxj...", "label": "Running example", "note": "Report example", "addedAt": "2026-12-06T00:58:00Z",
+     "updatedAt": "2026-12-06T00:58:00Z", "summary": {"txCount": 377, "flaggedCount": 3, ...}}
+(repeated: 200; body {"note": 5}: 400 with fields [{"name": "note", "message": "Must be text."}])
+\end{lstlisting}
+
+\epdoc{E15: DELETE \texttt{/api/watchlist/\{address\}}}
+{\footnotesize Path \texttt{address}; no query or body. \textbf{204 No Content}, no body. Errors: 400, 404 (not on the list), 503.\par}\vspace{2pt}
+\begin{lstlisting}
+DELETE /api/watchlist/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz        204 (no body)
+(again) 404 {"status": "not_found", "message": "This address is not on the watchlist.", "hint": "...", "requestId": "c132..."}
+\end{lstlisting}
+The examples are real output from the running service; ``...'' marks shortened values.
+\textbf{Testing.} \TESTSBACKEND{} pytest tests run with warnings as errors and cover every endpoint and status code. Teammates also ran 14 documented manual tests (8 on the API, 6 through the front end); all passed (Appendix~\ref{app:testing}).
