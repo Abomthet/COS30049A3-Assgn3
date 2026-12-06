@@ -3,8 +3,7 @@
 For each of the 28 snapshot addresses (7,966 transactions) the Explorer shows activity day by day and
 marks the days and transactions that are unusual \emph{for that address}, with the reason in plain words. The practical
 insight is where to look first and why. For the running example, address \code{1Bbcsfxj...}, 3 of its 377 transactions are
-flagged (367 were scored), on 3 days, each with a plain-word reason, so an analyst or student researcher starts with 3
-transactions instead of 377 and can decide which deserve a closer look. The what-if lab shows what would be flagged if an
+flagged (367 were scored), on 3 days, each with a plain-word reason, so an analyst starts with 3 transactions instead of 377. The what-if lab shows what would be flagged if an
 amount, direction or time changed. The 20 documented endpoints serve Assignment~2's frozen models, unchanged. Appendix~\ref{app:testing} summarises the testing.
 
 \textbf{Limitations.} (1)~Each address is compared only with itself, so an address or transaction with too little
@@ -15,7 +14,6 @@ fixed (22 October 2026). (4)~The watchlist is one SQLite file (SQLite n.d.) on
 the user's machine, with no accounts. (5)~The optional Assistant needs 610~MB of separate weights; without them every
 explanation is the template text.
 
-\textbf{Main challenge.} Scoring the what-if curve's 41 amounts one by one would take an estimated 11~s; one batched feature build with identical scores takes about 0.2~s.
+\textbf{Main challenge.} Assignment~2's models are hash-locked and had to stay unchanged, yet the web interface had to feel responsive. Every web change therefore lives outside Assignment~2's files, and the what-if curve, too slow when scored one call at a time, needed a batched feature build that returns identical scores (Section~\ref{sec:ai-integration}).
 
-\textbf{Future enhancements.} We would refresh the snapshot on a schedule; add a watch mode that alerts the user to new unusual activity on watched addresses; add accounts and HTTPS for a
-shared deployment; and try more features or other chains.
+\textbf{Future enhancements.} We would refresh the snapshot on a schedule, add a watch mode that alerts the user to new unusual activity, add accounts and HTTPS, and try more features or other chains.

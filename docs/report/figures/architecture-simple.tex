@@ -47,7 +47,7 @@
   \draw[arr] (views.west) -- (hooks.east);
   % proxy and settings
   \node[st, fill=white, minimum width=6.8cm, minimum height=0.95cm] (proxy) at (3.4,-3.3) {\textbf{Vite dev server}: forwards \texttt{/api}\\to the service, so one origin};
-  \node[st, minimum width=7.0cm, minimum height=0.95cm] (settings) at (12.8,-3.3) {\textbf{settings.json}, shared by both tiers:\\limits and wording only};
+  \node[st, minimum width=8.3cm, minimum height=0.95cm] (settings) at (12.4,-3.3) {\textbf{settings.json}: A2's keys and the web limits;\\the service reads all, the browser uses limits and wording only};
   \draw[arr] (0.6,-2.4) -- (0.6,-2.85);
   \draw[arr] (3.4,-2.85) -- (3.4,-2.4);
   \node[lab] at (0.68,-2.62) {JSON requests};
@@ -75,7 +75,7 @@
   \node[opt, minimum width=2.15cm, minimum height=1.1cm] (wts) at (15.4,-8.95) {\textbf{Assistant}\\weights\\(optional)};
   \draw[arr] (9.8,-7.2) -- (db.north);
   \draw[darr] (esp.north) -- (12.45,-7.2);
-  \draw[darr] (wts.north) -- (15.4,-7.2);
+  \draw[darr] (wts.north) -- (15.4,-7.95) -- (11.3,-7.95) -- (11.3,-6.85);
 \end{tikzpicture}%
 \end{lrbox}
 \pdfpagewidth=\dimexpr\wd\figbox+2\figborder\relax

@@ -53,13 +53,13 @@
   \node[fe, minimum width=4.60cm, minimum height=1.90cm] (views) at (10.70,-0.95) {{\small \textbf{Views V1--V8} (hash router)}\\ V1 select $\cdot$ V2 overview $\cdot$ V3 day\\ V4 what-if $\cdot$ V5 models\\ V6 watchlist $\cdot$ V7 about $\cdot$ V8 live};
   \node[fe, minimum width=3.80cm, minimum height=1.90cm] (charts) at (15.10,-0.95) {{\small \textbf{Charts G1--G6}}\\ wrapper: \texttt{PlotlyChart.tsx}\\ Plotly fetched on demand\\ (\texttt{plotlyLoader.ts})};
   \node[plain, minimum width=4.30cm, minimum height=1.30cm] (proxy) at (2.40,-3.55) {{\small \textbf{Vite dev server} :5173}\\ proxies \texttt{/api} to 127.0.0.1:8000:\\ one origin: no CORS needed};
-  \node[st, minimum width=9.40cm, minimum height=1.30cm] (settings) at (12.30,-3.55) {{\small \textbf{\texttt{backend/config/settings.json}}: the one settings file}\\ A2's thresholds, the limitation line, the wording rule, the \texttt{web} block\\ (what-if limits, \texttt{debounceMs}, page sizes, time limits, body limit)};
+  \node[st, minimum width=9.40cm, minimum height=1.30cm] (settings) at (12.30,-3.55) {{\small \textbf{\texttt{backend/config/settings.json}}: the one settings file}\\ A2's own keys, its wording rule and the \texttt{web} block\\ (what-if limits, \texttt{debounceMs}, page sizes, time limits, body limit)};
   \node[be, minimum width=3.80cm, minimum height=1.05cm] (mw1) at (2.30,-6.03) {\textbf{1 $\cdot$ RequestContext}\\ request ID, one log line};
   \node[be, minimum width=3.80cm, minimum height=1.05cm] (mw2) at (2.30,-7.43) {\textbf{2 $\cdot$ CORS}\\ origins, exposed headers};
   \node[be, minimum width=3.80cm, minimum height=1.05cm] (mw3) at (2.30,-8.83) {\textbf{3 $\cdot$ BodyLimit}\\ body over 10 kB: 413};
   \node[be, minimum width=3.80cm, minimum height=1.05cm] (mw4) at (2.30,-10.22) {\textbf{4 $\cdot$ GZip}\\ bodies of 1000 B or more};
   \node[be, minimum width=3.80cm, minimum height=1.05cm] (mw5) at (2.30,-11.62) {\textbf{5 $\cdot$ ETag}\\ snapshot GETs: tag, 304};
-  \node[er, minimum width=12.20cm, minimum height=1.20cm] (errors) at (10.90,-6.10) {\textbf{\texttt{core/errors.py}}: the one place that decides a status code and builds the error body\\ \{status, message, hint, fields, requestId\}; never a stack trace or an echo of the input\\ validation: 400 $\cdot$ \texttt{Unsupported}: 404 $\cdot$ \texttt{InsufficientHistory}: 422 $\cdot$ 413 $\cdot$ 429 $\cdot$ 503 $\cdot$ else 500};
+  \node[er, minimum width=12.20cm, minimum height=1.55cm] (errors) at (10.90,-6.17) {\textbf{\texttt{core/errors.py}}: the one place that decides a status code and builds the error body\\ \{status, message, requestId; hint, fields when they help\}; never a stack trace or an echo.\\ Main codes (full list in Appendix B): validation 400 $\cdot$ \texttt{Unsupported} 404\\ \texttt{InsufficientHistory} 422 $\cdot$ 413 $\cdot$ 429 $\cdot$ 503 $\cdot$ else 500};
   \node[be, minimum width=2.70cm, minimum height=5.97cm] (routers) at (6.15,-10.23) {{\small \textbf{Routers}}\\ \texttt{api/*.py}\\ prefix \texttt{/api};\\ one service\\ call each\\ \\ system  E1--E2\\ addresses  E3--E6\\ transactions  E7\\ what-if  E8--E9\\ exports  E10\\ methods  E11\\ watchlist  E13--E15\\ explanations  E12\\ live  E16--E20};
   \node[be, minimum width=4.25cm, minimum height=1.20cm] (s_explorer) at (10.38,-8.30) {\textbf{ExplorerService} E3--E7\\ one cache entry per (method,\\ address); warmed at start};
   \node[be, minimum width=4.30cm, minimum height=1.20cm] (s_whatif) at (14.85,-8.30) {\textbf{WhatIfService} E8, E9\\ E8: \texttt{score\_what\_if} as it is\\ E9: one \texttt{build\_features} call};
@@ -107,9 +107,9 @@
   % BodyLimit -> core/errors.py (413, handle_api_error)
   \draw[err] (4.20,-8.82) -- (4.50,-8.82) -- (4.50,-6.10) -- (4.80,-6.10);
   % routers raise -> core/errors.py
-  \draw[err] (6.15,-7.25) -- (6.15,-6.70);
+  \draw[err] (6.15,-7.25) -- (6.15,-6.97);
   % services raise -> core/errors.py
-  \draw[err] (15.60,-7.25) -- (15.60,-6.70);
+  \draw[err] (15.60,-7.25) -- (15.60,-6.97);
   % services -> A2 runtime
   \draw[arr] (8.50,-13.22) -- (8.50,-13.82) -- (6.62,-13.82) -- (6.62,-14.53);
   % live lookup -> services (optional; off by default)
@@ -126,18 +126,18 @@
   % ---- labels
   \node[txt, anchor=west, font=\footnotesize] at (1.10,-2.52) {same origin: \texttt{/api/...}};
   \node[txt, anchor=west, font=\footnotesize] at (1.10,-4.55) {HTTP + JSON: GET, POST, PUT, DELETE};
-  \node[txt, anchor=west, font=\footnotesize] at (12.20,-2.52) {bundled at build: \texttt{lib/settings.ts}};
+  \node[txt, anchor=west, font=\footnotesize] at (12.20,-2.52) {\texttt{lib/settings.ts} bundles limits and wording only};
   \node[txt, anchor=east, font=\footnotesize] at (16.00,-4.55) {\texttt{core/config.py} reads it at start;};
-  \node[txt, anchor=east, font=\footnotesize] at (16.00,-4.88) {E2 hands \texttt{web} to the browser};
+  \node[txt, anchor=east, font=\footnotesize] at (16.00,-4.88) {E2 serves \texttt{web} and the flag threshold};
   \node[txt, font=\footnotesize] at (2.30,-12.50) {\textbf{Middleware}, outermost first;};
   \node[txt, font=\footnotesize] at (2.30,-12.83) {\texttt{main.py} adds them in reverse};
   \node[txt, anchor=west, font=\footnotesize] at (8.25,-7.48) {\textbf{Services} $\cdot$ \texttt{services/*.py}: no HTTP inside, they only raise};
-  \node[txt, anchor=west, text=warn, font=\footnotesize] at (4.60,-6.98) {413};
-  \node[txt, anchor=west, text=warn, font=\footnotesize] at (6.30,-6.98) {raise};
-  \node[txt, anchor=west, text=warn, font=\footnotesize] at (15.75,-6.98) {raise};
+  \node[txt, anchor=west, text=warn, font=\footnotesize] at (4.60,-7.10) {413};
+  \node[txt, anchor=west, text=warn, font=\footnotesize] at (6.30,-7.10) {raise};
+  \node[txt, anchor=west, text=warn, font=\footnotesize] at (15.75,-7.10) {raise};
   \node[txt, anchor=east, font=\footnotesize] at (6.45,-13.82) {A2's code, called as it is};
   \node[txt, anchor=west, font=\footnotesize] at (-0.20,-17.72) {Hashes: \texttt{A2\_VENDOR.json} holds the SHA-256 of 50 files $\cdot$ \texttt{tools/vendor\_a2.py -{}-{}check}};
-  \node[txt, anchor=west, font=\footnotesize] at (-0.20,-18.05) {A2 commit \texttt{aa56a26} (tag v1.0) $\cdot$ V3 and V4 call E12 through the Assistant panel; prepared answers need no weights.};
+  \node[txt, anchor=west, font=\footnotesize] at (-0.20,-18.05) {V3 and V4 call E12 through the Assistant panel; prepared answers need no weights.};
   \node[txt, anchor=west, font=\footnotesize] at (-0.20,-18.38) {The live lookup (E16--E20, the V8 dialog) is off by default (\texttt{EXPLORER\_LIVE\_LOOKUP}).};
   \node[txt, anchor=west, font=\footnotesize] at (9.45,-13.82) {optional live lookup};
   \node[txt, anchor=west, font=\footnotesize] at (7.90,-16.10) {a call on \texttt{main}};

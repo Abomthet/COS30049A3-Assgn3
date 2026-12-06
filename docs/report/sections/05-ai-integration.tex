@@ -8,29 +8,29 @@ transactions (the previous 30 days, or further back when that period holds fewer
 deviation, which one extreme value cannot distort (Bl\'azquez-Garc\'ia et al.\ 2022). A transaction is scored only once the address has at least 10 earlier transactions over 14 days,
 and only strictly earlier transactions count. The baseline's score is the largest $|z|$ over F1--F4, and the transaction is \emph{flagged} when it reaches \textbf{5.0}, the threshold
 Assignment~2 tuned on its tuning set of planted transactions (Bui et al.\ 2026b).
-Assignment~2 compared nine methods (statistical, clustering, outlier-detection, regression and fusion methods, and TxGPT, a small transformer) on transactions it \emph{planted}: synthetic unusual transactions inserted into held-out real histories so that recall can be measured, since real addresses have no labels (Lai et al.\ 2021). The baseline reached a mean planted recall of 0.655
+Assignment~2 compared nine methods (statistical, clustering, outlier-detection and regression methods, a fusion of regression and Isolation Forest, and TxGPT, a small transformer) on transactions it \emph{planted}: synthetic unusual transactions inserted into held-out real histories so that recall can be measured, since real addresses have no labels (Lai et al.\ 2021). The baseline reached a mean planted recall of 0.655
 against 0.682 for fusion, a gap that Assignment~2's paired bootstrap test found not significant, so the team chose the baseline: its reasons map directly to the four features.
 
 \subsection{How the model is integrated}
 Assignment~2's runtime (\texttt{backend/explorer}, \texttt{lm}, \texttt{models}, \texttt{data}) is copied in read-only from its tagged commit by \texttt{tools/vendor\_a2.py}.
-\texttt{A2\_VENDOR.json} holds the SHA-256 of every file, and \texttt{vendor\_a2.py -{}-check} and a test recompute them, so the service runs the model that was evaluated. Nothing is retrained. Every change for the web lives in \texttt{backend/app/} and is listed in Appendix~\ref{app:mods}.
+\texttt{A2\_VENDOR.json} holds the SHA-256 of every file, and \texttt{vendor\_a2.py -{}-check} and a test recompute them, so the service runs the model that was evaluated. Nothing is retrained. Web changes live in \texttt{backend/app/} and in two scripts in \texttt{tools/} (Mod-15, Mod-16); Appendix~\ref{app:mods} lists them.
 
 \textbf{Preprocessing.} A request passes four steps before the model sees it.
 (1)~\emph{Validation}: types, ranges and the time are checked (Section~\ref{sec:backend}).
 (2)~\emph{Address check}: the address must be one of the 28 snapshot addresses, otherwise 404.
 (3)~\emph{Conversion}: for a what-if, the amount in BTC becomes satoshis, the direction decides whether it is received or sent, and the time is normalised to UTC. A2's own code builds the features of this
 hypothetical transaction from the address's real transactions before that time.
-(4)~\emph{History rule}: with fewer than 10 earlier transactions over 14 days the answer is 422, with the counts and the first day that could be scored.
+(4)~\emph{History rule}: too little earlier history gives a 422 with the counts and the first day that could be scored (Section~\ref{sec:validation}).
 TxGPT's scores were computed in advance, so it cannot score new input and the response lists it under \texttt{notAvailable}.
 
 \textbf{Postprocessing.} The score becomes \texttt{flagged} only against the threshold the API serves (E2: 5.0), so the front end holds no threshold of its own.
 The reasons are A2's contributing features, strongest first (up to four), as structured items \texttt{\{feature, label, level, valueText, usualText\}}. Because A2's files are hash-locked, the web layer rewords A2's text on its way out:
-amounts have eight decimals, F4's label says the direction, and method names are short. One large \texttt{score\_address} result is sliced into the timeline, a page of rows and one transaction.
-The limitation line (\limitation) is attached to every flag and to every row of every CSV and JSON export; the service checks its shared wording file against a list of words we avoid at start-up.
-The optional Assistant (E12) may phrase an explanation only if A2's guardrail accepts it; otherwise the template text is returned.
+amounts have eight decimals and F4's label says the direction. One large \texttt{score\_address} result is sliced into the timeline, a page of rows and one transaction.
+The limitation line (Section~\ref{sec:introduction}) is attached to every flag and to every row of every CSV and JSON export; the service checks its shared wording file against a list of words we avoid at start-up.
+The optional Assistant (E12) may phrase an explanation only if A2's guardrail accepts it; else the template is used.
 
-\textbf{Speed.} The cache holds the 28 most recently used (method, address) results: a repeat timeline takes 1.5~ms against 57--102~ms the first time. A curve of 41 amounts is scored from one batched feature build in about 0.2~s, where 41 single what-if calls would take about 11~s (seven single calls took 1.88~s).
-In our measurement run (Apple M5, 15 repeats, 21 November) the running example's what-if (E8) took a median of 278~ms and its curve (E9) 205~ms, measured separately: the curve of 41 amounts costs about as much as one what-if. Both meet their budgets (700~ms, 1.5~s).
+\textbf{Speed.} The cache holds the 28 most recently used (method, address) results: a repeat timeline takes 1.5~ms against 57--102~ms the first time. A curve of 41 amounts is scored from one batched feature build in about 0.2~s, where 41 single what-if calls would take about 11~s.
+In our measurement run (Apple M5, 15 repeats, 21 November) the running example's what-if (E8) took a median of 278~ms and its curve (E9) 205~ms; both meet their budgets (700~ms, 1.5~s).
 
 
 \textbf{Parity tests} check that the service returns what Assignment~2 returns. For all 28 addresses, a test rebuilds A2's \texttt{score\_address} output from the timeline, rows and transaction the API serves,

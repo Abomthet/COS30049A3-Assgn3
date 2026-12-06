@@ -31,9 +31,8 @@ tiers run the same 53 test addresses, so they accept and reject the same inputs.
 \textbf{What-if.} The form takes an amount, a direction (Sent or Received) and a UTC date and time. The amount is parsed
 as a digit string with \code{BigInt}, never a float, and sent as a decimal string, so ``0.1'' never becomes
 0.1000000000000000055. The form's rules and messages match the server's: more than zero, at most 8 decimal places and
-21,000,000~BTC (Bitcoin's supply limit; Bitcoin Wiki n.d.b), and a time after the address's first transaction and within five years of its last. The server
-refuses a time more than five years after the last transaction with a 400, as it does any bad value, and a time too early for 10 earlier
-transactions over 14 days with a 422 (Section~\ref{sec:backend}). Messages appear beside
+21,000,000~BTC (Bitcoin's supply limit; Bitcoin Wiki n.d.b), and a time after the address's first transaction and within five years of its last. The error codes for a bad
+or too early time are in Section~\ref{sec:validation}. Messages appear beside
 the field (Figure~\ref{fig:screens-c}); Figure~\ref{fig:screens-b} shows a flagged result. Edits are debounced by 250~ms; the older request is cancelled and the previous result stays, dimmed and
 marked ``updating''.
 
@@ -63,7 +62,7 @@ equal links.
 
 \subsection{Data visualisation}
 We chose Plotly.js over D3 and Chart.js (the brief allows all three) because zoom, pan, hover, legend toggling and PNG
-export are built in (Plotly n.d.) (Figure~\ref{fig:screens-a} shows G1). Each answers one question.
+export are built in (Plotly n.d.). Each chart answers one question (Figure~\ref{fig:screens-a} shows G1).
 \textbf{G1} (V2): which days were busy and which held something unusual; unusual days are orange with a triangle, and a
 click opens the day. \textbf{G2} (Transactions): amount against time on a log scale; orange triangles are unusual, blue
 circles not, grey diamonds not scored; filled marks are received and outlined marks sent; dragging the time axis sets the
@@ -78,8 +77,8 @@ One wrapper gives all six the light and dark themes, resizing, keyboard control 
 \textbf{Exports.} The transactions tab downloads CSV or JSON of the filtered view, built by the service from the table's rows.
 
 \textbf{Responsive layout.} We test at 390, 820
-and 1280~px. Tables become cards below 720~px (560~px for chart tables), and the browser tests (Microsoft n.d.a) check at all three widths that no page scrolls sideways.
+and 1280~px. Tables become cards below 720~px (560~px for chart tables), and the browser tests (Microsoft n.d.a) include a check at all three widths that no page scrolls sideways. The last full run was on 21 November (Appendix~\ref{app:testing}).
 
-\textbf{States.} One error panel draws every failure: loading, slow request, 10~s timeout, busy service (a countdown from
+\textbf{States.} One panel draws every waiting and failure state: slow request, 10~s timeout, busy service (a countdown from
 \code{Retry-After}), no connection, unsupported address and not enough history. While the model loads the header says
 ``Starting up'', and failed pages reload when the service answers.

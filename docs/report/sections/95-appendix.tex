@@ -59,7 +59,7 @@ parameter \code{method} chooses which of the nine methods decides the flags and 
 \endhead
 \bottomrule
 \endfoot
-\code{method} & query of E3 to E7, E10; \code{method} in E7 and E10 bodies & \code{baseline} (default), \code{isolation\_forest}, \code{lof}, \code{kmeans}, \code{dbscan}, \code{regression}, \code{regression\_interval}, \code{fusion}, \code{txgpt\_method}\\
+\code{method} & query of E3 to E7 and E10; \code{method} in E7 and E10 responses & \code{baseline} (default), \code{isolation\_forest}, \code{lof}, \code{kmeans}, \code{dbscan}, \code{regression}, \code{regression\_interval}, \code{fusion}, \code{txgpt\_method}\\
 \code{direction} & what-if body (E8, E9, E12) & \code{in} (received) or \code{out} (sent)\\
 \code{direction} & transaction rows, the E6 and E10 filter & \code{in}, \code{out}, or \code{none} (the transaction received as much as it sent)\\
 \code{status} & E6 and E10 filter & \code{flagged}, \code{not-flagged}, \code{not-scored}\\
@@ -71,7 +71,7 @@ parameter \code{method} chooses which of the nine methods decides the flags and 
 \code{source} & E12 response and \code{attempts[]} & \code{text150m} (the Assistant) or \code{template}\\
 \code{role} & \code{features[]} in E7 and E8 & \code{flag} (past the flag line), \code{contributing}, \code{within-usual}, \code{no-comparison}\\
 \code{level} & \code{reasons[]} in E7 and E8 & \code{flag}, \code{contributing}, \code{largest}\\
-\code{family} & \code{methods[]} in E11 & \code{statistics}, \code{outlier detection}, \code{clustering}, \code{regression}, \code{combination}, \code{language model}\\
+\code{family} & \code{methods[]} in E11 & \code{statistics}, \code{outlier detection}, \code{clustering}, \code{regression}, \code{combination} (the \code{fusion} method), \code{language model}\\
 \code{assistant} & E1 response & \code{ready}, \code{loading}, \code{not\_installed}, \code{off}\\
 \code{status} & live lookup (E16 to E19, E18 events) & \code{queued}, \code{fetching}, \code{scoring}, \code{done}, \code{failed}, \code{cancelled}\\
 \end{longtable}
@@ -85,9 +85,11 @@ GET /api/addresses/1Bbcsfxj.../transactions
      "fields": [
       {"name": "status", "message": "Must be \"flagged\", \"not-flagged\" or \"not-scored\"."},
       {"name": "direction", "message": "Must be \"in\", \"out\" or \"none\"."},
-      {"name": "sort", "message": "Must be \"time\", \"-time\", \"amount\", \"-amount\", \"score\" or \"-score\"."},
-      {"name": "method", "message": "Must be \"baseline\", \"isolation_forest\", \"lof\", \"kmeans\", \"dbscan\", \"regression\",
-                                    \"regression_interval\", \"fusion\" or \"txgpt_method\"."},
+      {"name": "sort", "message": "Must be \"time\", \"-time\", \"amount\", \"-amount\", \"score\" or
+                                  \"-score\"."},
+      {"name": "method", "message": "Must be \"baseline\", \"isolation_forest\", \"lof\", \"kmeans\",
+                                    \"dbscan\", \"regression\", \"regression_interval\", \"fusion\" or
+                                    \"txgpt_method\"."},
       {"name": "from", "message": "Enter a date like 2026-10-20."},
       {"name": "pageSize", "message": "Must be at most 200."}], "requestId": "98bbcfe28a90"}
 POST /api/addresses/1Bbcsfxj.../what-if   {"amountBtc": -1, "direction": "up", "time": "nope"}
@@ -95,16 +97,19 @@ POST /api/addresses/1Bbcsfxj.../what-if   {"amountBtc": -1, "direction": "up", "
      "fields": [{"name": "amountBtc", "message": "Enter more than 0 BTC."},
                 {"name": "direction", "message": "Pick Sent or Received."},
                 {"name": "time", "message": "Enter a valid date and time."}], ...}
-POST /api/addresses/1Bbcsfxj.../what-if   {"amountBtc": "0.123456789", "direction": "in", "time": "2026-10-20T12:00:00Z"}
+POST /api/addresses/1Bbcsfxj.../what-if
+     {"amountBtc": "0.123456789", "direction": "in", "time": "2026-10-20T12:00:00Z"}
 400 {"status": "invalid", "message": "One value needs correcting.", ...,
      "fields": [{"name": "amountBtc", "message": "Use at most 8 decimal places."}], ...}
-POST /api/addresses/1Bbcsfxj.../what-if   {"amountBtc": 0, "direction": "in", "time": "2040-10-20T12:00:00Z"}
+POST /api/addresses/1Bbcsfxj.../what-if
+     {"amountBtc": 0, "direction": "in", "time": "2040-10-20T12:00:00Z"}
 400 {"status": "invalid", "message": "Two values need correcting.", ...,
      "fields": [{"name": "amountBtc", "message": "Enter more than 0 BTC."},
                 {"name": "time", "message": "Pick a time within 5 years of its last transaction."}], ...}
 PUT /api/watchlist/1Bbcsfxj...   {"label": 5, "note": "x", "extra": 1}
 400 {"status": "invalid", "message": "Two values need correcting.", ...,
-     "fields": [{"name": "label", "message": "Must be text."}, {"name": "extra", "message": "Not a known field."}], ...}
+     "fields": [{"name": "label", "message": "Must be text."},
+                {"name": "extra", "message": "Not a known field."}], ...}
 \end{lstlisting}
 
 \apep{E1}{GET}{/api/health}
@@ -131,9 +136,11 @@ GET /api/config
        "method": {"id": "baseline", "name": "Baseline", "flagAbsZ": 5.0, "contributingAbsZ": 2.0, ...}},
      "limitationLine": "Flagged as unusual for this address, not proof of wrongdoing.",
      "features": [{"id": "F1", "name": "Size", "unit": "BTC", ...}, ...],
-     "history": {"minTx": 10, "minSpanDays": 14.0}, "thresholds": {"flagAbsZ": 5.0, "contributingAbsZ": 2.0},
+     "history": {"minTx": 10, "minSpanDays": 14.0},
+     "thresholds": {"flagAbsZ": 5.0, "contributingAbsZ": 2.0},
      "defaultMethod": "baseline",
-     "web": {"whatIf": {"minAmountBtc": 1e-08, "maxAmountBtc": 21000000.0, ...}, "lists": {"pageSize": 50, "maxPageSize": 200}, ...}}
+     "web": {"whatIf": {"minAmountBtc": 1e-08, "maxAmountBtc": 21000000.0, ...},
+             "lists": {"pageSize": 50, "maxPageSize": 200}, ...}}
 \end{lstlisting}
 
 \apep{E3}{GET}{/api/addresses}
@@ -144,7 +151,8 @@ Other codes & 304; 400 (unknown \texttt{method}); 503. \\
 \end{apspec}
 \begin{lstlisting}
 GET /api/addresses
-200 {"snapshot": {...}, "addresses": [{"address": "36V7afbhZnvpMpBJmZf7XJKDeL2vtHDB6L", "firstSeen": "2025-10-12T19:35:21Z",
+200 {"snapshot": {...}, "addresses": [{"address": "36V7afbhZnvpMpBJmZf7XJKDeL2vtHDB6L",
+     "firstSeen": "2025-10-12T19:35:21Z",
      "lastSeen": "2026-10-22T05:24:39Z", "txCount": 700, "scoredCount": 683, "flaggedCount": 26,
      "history": "sufficient", "kind": "p2sh", "source": "snapshot"}, ...]}      (28 entries)
 \end{lstlisting}
@@ -161,10 +169,13 @@ POST /api/lookup   {"address": "1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz"}
      "lastSeen": "2026-10-19T14:10:25Z", "txCount": 377, "scoredCount": 367, "flaggedCount": 3,
      "history": "sufficient", "kind": "p2pkh", "source": "snapshot", ...}}
 POST /api/lookup   {"address": "1BoatSLRHtKNngkdXEeobR76b53LETtpyT"}
-404 {"status": "unsupported", "message": "This address is not one of the 28 in the snapshot.", "requestId": "d99295ad227f",
-     "examples": ["36V7afbhZnvpMpBJmZf7XJKDeL2vtHDB6L", "3HTmUj5wFDQZ2TF8SAcngV7EQ88rptx35D", ...], "canLookupLive": false}
+404 {"status": "unsupported", "message": "This address is not one of the 28 in the snapshot.",
+     "requestId": "d99295ad227f",
+     "examples": ["36V7afbhZnvpMpBJmZf7XJKDeL2vtHDB6L", "3HTmUj5wFDQZ2TF8SAcngV7EQ88rptx35D", ...],
+     "canLookupLive": false}
 POST /api/lookup   {"address": "abc"}
-400 {"status": "invalid", "message": "That isn't a Bitcoin address.", "hint": "Check the value and try again.",
+400 {"status": "invalid", "message": "That isn't a Bitcoin address.",
+     "hint": "Check the value and try again.",
      "fields": [{"name": "address", "message": "Not a Bitcoin address."}], "requestId": "94c28142c607"}
 \end{lstlisting}
 
@@ -176,10 +187,12 @@ Other codes & 304; 400; 404; 503. \\
 \end{apspec}
 \begin{lstlisting}
 GET /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/timeline
-200 {"address": "1Bbcsfxj...", "snapshot": {...}, "range": {"start": "2024-05-16T05:16:19Z", "end": "2026-10-19T14:10:25Z"},
+200 {"address": "1Bbcsfxj...", "snapshot": {...},
+     "range": {"start": "2024-05-16T05:16:19Z", "end": "2026-10-19T14:10:25Z"},
      "days": [{"date": "2024-05-16", "txCount": 1, "flaggedCount": 0}, ...],
      "totals": {"txCount": 377, "scoredCount": 367, "flaggedCount": 3, "flaggedDays": 3},
-     "history": {"status": "sufficient", "txCount": 377, "spanDays": 886.37, "required": {"minTx": 10, "minSpanDays": 14.0},
+     "history": {"status": "sufficient", "txCount": 377, "spanDays": 886.37,
+       "required": {"minTx": 10, "minSpanDays": 14.0},
        "firstScoredDate": "2024-07-11"}, "live": null}
 \end{lstlisting}
 
@@ -192,14 +205,17 @@ Other codes & 304; 400 (for example a txid that is not 64 hexadecimal characters
 \begin{lstlisting}
 GET /api/transactions/c91d9fbb...3140?address=1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz
 200 {"scored": true, "flagged": true, "score": 5.607, "method": {"id": "baseline", "flagAbsZ": 5.0, ...},
-     "features": [{"id": "F1", "name": "Size", "value": 0.0011126, "usual": 0.002917, "z": -2.8535, "role": "contributing"}, ...],
-     "reasons": [{"feature": "F4", "label": "Small for a received amount", "level": "flag", "valueText": "0.4x", "usualText": "1.4x"}, ...],
+     "features": [{"id": "F1", "name": "Size", "value": 0.0011126, "usual": 0.002917, "z": -2.8535,
+                   "role": "contributing"}, ...],
+     "reasons": [{"feature": "F4", "label": "Small for a received amount", "level": "flag",
+                  "valueText": "0.4x", "usualText": "1.4x"}, ...],
      "explanation": "- Small for a received amount: 0.4x its usual size ...",
      "scores": {"baseline": 5.607, "isolation_forest": 0.5242, "lof": 1.4650, ...},
      "flags": {"baseline": true, "isolation_forest": false, ...}, "ranks": {...},
      "limitation": "Flagged as unusual for this address, not proof of wrongdoing."}
 GET /api/transactions/aaaa...aaaa?address=1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz
-404 {"status": "not_found", "message": "This transaction isn't in the snapshot for this address.", "hint": "Pick one from the list.", ...}
+404 {"status": "not_found", "message": "This transaction isn't in the snapshot for this address.",
+     "hint": "Pick one from the list.", ...}
 \end{lstlisting}
 
 \apep{E9}{POST}{/api/addresses/{address}/what-if/curve}
@@ -213,8 +229,10 @@ POST /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/what-if/curve
 {"direction": "out", "time": "2026-10-20T12:00:00Z", "amountsBtc": [0.001, 0.05]}
 200 {"address": "1Bbcsfxj...", "direction": "out", "time": "2026-10-20T12:00:00Z", "usualBtc": 0.000525,
      "decidingMethod": "baseline", "amountsBtc": [0.001, 0.05],
-     "methods": [{"id": "baseline", "name": "Baseline", "threshold": 5.0, "scores": [0.9493, 5.9755], "flags": [false, true]},
-                 {"id": "isolation_forest", "name": "Isolation Forest", "threshold": 0.5886, "scores": [0.3987, 0.5565],
+     "methods": [{"id": "baseline", "name": "Baseline", "threshold": 5.0,
+                  "scores": [0.9493, 5.9755], "flags": [false, true]},
+                 {"id": "isolation_forest", "name": "Isolation Forest", "threshold": 0.5886,
+                  "scores": [0.3987, 0.5565],
                   "flags": [false, false]}, ...],
      "notAvailable": ["txgpt_method", ...]}
 \end{lstlisting}
@@ -245,11 +263,14 @@ Other codes & 304; 503. \\
 \end{apspec}
 \begin{lstlisting}
 GET /api/methods
-200 {"defaultMethod": "baseline", "methods": [{"id": "baseline", "name": "Baseline", "longName": "Robust z baseline",
-     "family": "statistics", "description": "How far it strays from this address's usual size, pace and gap. ...",
+200 {"defaultMethod": "baseline",
+     "methods": [{"id": "baseline", "name": "Baseline", "longName": "Robust z baseline",
+       "family": "statistics",
+       "description": "How far it strays from this address's usual size, pace and gap. ...",
      "threshold": 5.0, "scoresNewInput": true,
      "evaluation": {"meanRecall": {"value": 0.655, "ciLow": 0.546, "ciHigh": 0.753},
-                    "recallByPattern": {"spike": {...}, "burst": {...}, "dormant": {...}}, "flagRate": 0.104}}, ...]}
+                    "recallByPattern": {"spike": {...}, "burst": {...}, "dormant": {...}},
+                    "flagRate": 0.104}}, ...]}
 \end{lstlisting}
 
 \apep{E12}{POST}{/api/explanations}
@@ -262,9 +283,12 @@ Other codes & 400; 404; 413; 415; 422 (too little history); 429 (the Assistant i
 POST /api/explanations
 {"address": "1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz", "txid": "c91d9fbb...3140"}
 200 {"txid": "c91d9fbb...3140", "flagged": true,
-     "explanation": "Baseline marks this transaction as unusual for its address.\nThe reasons, strongest first:\n- Small for a received amount: 0.4x ...\nFlagged as unusual for this address, not proof of wrongdoing.",
+     "explanation": "Baseline marks this transaction as unusual for its address.\n
+        The reasons, strongest first:\n- Small for a received amount: 0.4x ...\n
+        Flagged as unusual for this address, not proof of wrongdoing.",
      "source": "text150m", "cached": true, "attempts": [{"source": "text150m", "failedChecks": []}],
-     "skippedWriters": {}, "limitation": "Flagged as unusual for this address, not proof of wrongdoing.", "seconds": 0.0}
+     "skippedWriters": {},
+     "limitation": "Flagged as unusual for this address, not proof of wrongdoing.", "seconds": 0.0}
 \end{lstlisting}
 
 \apep{E13}{GET}{/api/watchlist}
@@ -276,7 +300,8 @@ Other codes & 503. \\
 \begin{lstlisting}
 GET /api/watchlist
 200 {"entries": []}
-(after PUT /api/watchlist/1Bbcsfxj... as in Section 4: {"entries": [{"address": "1Bbcsfxj...", "label": "Running example", ...}]})
+(after PUT /api/watchlist/1Bbcsfxj... as in Section 4:
+ {"entries": [{"address": "1Bbcsfxj...", "label": "Running example", ...}]})
 \end{lstlisting}
 
 \apep{E16}{POST}{/api/live/lookups}
@@ -287,7 +312,9 @@ Other codes & 400; 403 (live lookup is switched off, the default); 404; 409 (a s
 \end{apspec}
 \begin{lstlisting}
 POST /api/live/lookups   {"address": "1BoatSLRHtKNngkdXEeobR76b53LETtpyT"}
-403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "0dc9a0a2aa0f"}
+403 {"status": "disabled",
+     "message": "Fetching new addresses is turned off. Pick an address from the list.",
+     "requestId": "0dc9a0a2aa0f"}
 \end{lstlisting}
 
 \apep{E17}{GET}{/api/live/lookups/{lookup_id}}
@@ -298,7 +325,9 @@ Other codes & 403 (switched off); 404 (unknown id); 503. \\
 \end{apspec}
 \begin{lstlisting}
 GET /api/live/lookups/abc
-403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "f52a87c2e79f"}
+403 {"status": "disabled",
+     "message": "Fetching new addresses is turned off. Pick an address from the list.",
+     "requestId": "f52a87c2e79f"}
 \end{lstlisting}
 
 \apep{E18}{GET}{/api/live/lookups/{lookup_id}/events}
@@ -309,7 +338,9 @@ Other codes & 403 (switched off); 404; 503. \\
 \end{apspec}
 \begin{lstlisting}
 GET /api/live/lookups/abc/events
-403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "a6a40025f2fc"}
+403 {"status": "disabled",
+     "message": "Fetching new addresses is turned off. Pick an address from the list.",
+     "requestId": "a6a40025f2fc"}
 \end{lstlisting}
 The shape of one event, written from the service's code and schema (live lookup is off on the test service, so no stream could be captured; the real stream sends the data line without spaces):
 \begin{lstlisting}
@@ -319,7 +350,8 @@ event: progress
 data: {"id": "3f9a1c0b7d2e", "address": "1BoatSLRHtKNngkdXEeobR76b53LETtpyT", "status": "fetching",
        "progress": {"pages": 2, "transactions": 50, "cap": 500, "total": 1234}, "maxTx": 500,
        "startedAt": "2026-12-06T04:00:00Z", "finishedAt": null, "error": null, "cached": false,
-       "links": {"status": "/api/live/lookups/3f9a1c0b7d2e", "events": "/api/live/lookups/3f9a1c0b7d2e/events"}}
+       "links": {"status": "/api/live/lookups/3f9a1c0b7d2e",
+                 "events": "/api/live/lookups/3f9a1c0b7d2e/events"}}
 \end{lstlisting}
 
 \apep{E19}{DELETE}{/api/live/lookups/{lookup_id}}
@@ -330,7 +362,9 @@ Other codes & 403 (switched off); 404; 503. \\
 \end{apspec}
 \begin{lstlisting}
 DELETE /api/live/lookups/abc
-403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "17127db713ba"}
+403 {"status": "disabled",
+     "message": "Fetching new addresses is turned off. Pick an address from the list.",
+     "requestId": "17127db713ba"}
 \end{lstlisting}
 
 \apep{E20}{DELETE}{/api/addresses/{address}}
@@ -341,7 +375,9 @@ Other codes & 400; 403 (switched off); 404; 409 (a snapshot address cannot be fo
 \end{apspec}
 \begin{lstlisting}
 DELETE /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz
-403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "20c10d40273d"}
+403 {"status": "disabled",
+     "message": "Fetching new addresses is turned off. Pick an address from the list.",
+     "requestId": "20c10d40273d"}
 \end{lstlisting}
 
 \noindent\textbf{Documented in full in Section~\ref{sec:backend}.} E6 (GET, the transaction rows; errors 400, 404, 503, and 304 for an unchanged
@@ -350,8 +386,8 @@ and E15 (DELETE, remove an entry; 204, errors 400, 404, 503).
 
 \section{Error body and status codes}\label{app:errors}
 {\raggedright Every failure, from any endpoint, has the same JSON body. \code{status} is for code,
-\code{message} and \code{hint} are plain words that are safe to show, \code{fields[]} lists each form field at fault
-(\code{name}, \code{message}) and \code{requestId} matches the server's log line. Some statuses add keys:
+\code{message} and (when there is one) \code{hint} are plain words that are safe to show, \code{fields[]} (present for a 400) lists each form field at fault
+(\code{name}, \code{message}) and \code{requestId} matches the server's log line. The 403 bodies and the 404 of E4 in this appendix carry no \code{hint} or \code{fields[]}: a body leaves out a key that has nothing to say. Some statuses add keys:
 \code{examples} and \code{canLookupLive} with \code{unsupported}; \code{transaction}, \code{history} and
 \code{firstScoredDate} with \code{insufficient\_history}. A body never contains a stack trace, a file path or an echo of the
 input. Validation faults answer 400, not FastAPI's default 422, so that 422 keeps one meaning: too little history
@@ -421,7 +457,7 @@ the \code{ETag} and size-limit behaviour.
 \endhead
 \bottomrule
 \endfoot
-(config) & \code{settings.json} gains a \code{web} block (limits, sizes, time limits); all other keys are Assignment~2's. & The web tier needs numbers of its own, and the front end reads them from E2.\\
+(config) & \code{settings.json} gains a \code{web} block (limits, sizes, time limits); every other key is Assignment~2's. The service reads the whole file and serves the web block at E2; the browser uses only the limits and the wording, never the flag threshold. & The web tier needs numbers of its own, and the front end reads them from E2.\\
 Mod-1 & The \code{Predictor} loads once, in the background at start-up, and is shared read-only; E1 answers 503 until it is loaded. & A request must not pay the load of about a second.\\
 Mod-2 & A per-address cache of \code{score\_address} results, one entry per (method, address), warmed in the background. & Repeat views answer from memory (E5 1.5~ms warm against 57 to 102~ms cold).\\
 Mod-3 & One scored result (up to 2~MB) is cut into the timeline (E5), a page of rows (E6) and one transaction (E7). & A view needs a few kB, not the whole result.\\
@@ -469,7 +505,7 @@ npm run e2e                              # browser tests (Chromium, Firefox, Web
 \section{Testing summary}\label{app:testing}
 \textbf{Automated tests.} The back end has \TESTSBACKEND{} pytest tests (pytest-dev n.d.), which run with warnings as errors. The front end has
 \TESTSFRONTEND{} Vitest tests (Vitest n.d.). Playwright browser tests (Microsoft n.d.a) of six user journeys, run in Chromium, Firefox and WebKit at 390, 820
-and 1280~px wide, last gave 462 passed, 42 skipped by design and 0 failed in the last full run, on 21 November 2026 (the full browser run of 21 November 2026, recorded in the project's test log), before the chart restyle of 1 December. The unit and API suites were re-run on 6 December 2026: \TESTSBACKEND{} back-end and \TESTSFRONTEND{} front-end tests passed.
+and 1280~px wide, last ran in full on 21 November 2026 (recorded in the project's test log): 462 passed, 42 skipped by design and 0 failed. That was before the chart restyle of 1 December. The unit and API suites were re-run on 6 December 2026: \TESTSBACKEND{} back-end and \TESTSFRONTEND{} front-end tests passed.
 
 \textbf{Documented manual tests.} Team members tested the running system by hand and recorded each test with its input,
 expected result, the screenshot or response, and the outcome. All 14 passed. Their records follow unchanged as
