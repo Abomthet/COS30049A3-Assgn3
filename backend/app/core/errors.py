@@ -23,6 +23,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Match
 
 from ..schemas.errors import ErrorBody, ErrorStatus, FieldError
 from .middleware import REQUEST_ID_HEADER, request_id_of
@@ -32,6 +33,7 @@ log = logging.getLogger("app.errors")
 
 DEFAULT_HINT = "Check the value and try again."
 NUMBER_WORDS = ("No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten")
+HTTP_METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 
 
 @dataclass(frozen=True)
@@ -139,7 +141,7 @@ def error_response(request: Request, status_code: int, status: ErrorStatus, mess
                    **extras: Any) -> JSONResponse:
     """Build the one error body. Only the keys given are sent, so an unused extra is absent and an explicit null stays.
 
-    `headers` are added to the request identifier, which every error carries (`Retry-After` on a 429).
+    `headers` are added to the request identifier, which every error carries (`Allow` on a 405, `Retry-After` on a 429).
     """
     request_id = request_id_of(request)
     body = ErrorBody(status=status, message=message, request_id=request_id, **extras)
@@ -242,6 +244,18 @@ async def handle_validation(request: Request, exc: Exception, field_rules: Mappi
                           hint="Correct the values named below and send the request again.", fields=fields)
 
 
+def _allowed_methods(request: Request, exc: StarletteHTTPException) -> str:
+    """The methods the path accepts, across every router (one path may be split over several `APIRoute`s)."""
+    base = {k: v for k, v in request.scope.items() if k != "__fastapi_urat__"}
+    routes = getattr(request.app, "routes", ())
+    found = [m for m in HTTP_METHODS if any(r.matches({**base, "method": m})[0] is Match.FULL for r in routes)]
+    for extra in (exc.headers or {}).get("Allow", "").split(","):
+        method = extra.strip()
+        if method and method not in found and method != request.method:
+            found.append(method)
+    return ", ".join(found)
+
+
 async def handle_http_exception(request: Request, exc: Exception) -> JSONResponse:
     """Errors raised by the framework itself: an unknown path (404), a wrong method (405) and the like."""
     assert isinstance(exc, StarletteHTTPException)
@@ -249,7 +263,9 @@ async def handle_http_exception(request: Request, exc: Exception) -> JSONRespons
         return error_response(request, 404, "not_found", "There is nothing at this link.",
                               hint="Check the address, or go back to the list.")
     if exc.status_code == 405:
-        return error_response(request, 405, "invalid", "That method is not allowed here.",
+        allowed = _allowed_methods(request, exc)
+        headers = {"Allow": allowed} if allowed else None
+        return error_response(request, 405, "invalid", "That method is not allowed here.", headers=headers,
                               hint="The API's documentation at /docs lists the methods each path accepts.")
     if exc.status_code < 500:
         return error_response(request, exc.status_code, "invalid", "The request could not be accepted.", hint=DEFAULT_HINT)

@@ -108,7 +108,12 @@ def test_the_service_exceptions_map_to_their_statuses(rigged: TestClient) -> Non
 def test_an_unknown_path_and_a_wrong_method_use_the_body(rigged: TestClient) -> None:
     assert rigged.get("/api/nothing").json()["status"] == "not_found"
     wrong = rigged.post("/api/health")
-    assert wrong.status_code == 405 and wrong.json()["status"] == "invalid" and "requestId" in wrong.json()
+    body = wrong.json()
+    assert wrong.status_code == 405 and wrong.headers["Allow"] == "GET"
+    assert set(body) == {"status", "message", "hint", "requestId"} and body["status"] == "invalid"
+    assert rigged.get("/api/lookup").headers["Allow"] == "POST"
+    multi = rigged.post(f"/api/watchlist/{RUNNING_EXAMPLE}")
+    assert multi.status_code == 405 and multi.headers["Allow"] == "PUT, DELETE" and multi.json()["status"] == "invalid"
 
 
 def test_a_wrong_type_is_400_with_fields_never_422(rigged: TestClient) -> None:
