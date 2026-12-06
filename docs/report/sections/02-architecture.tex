@@ -5,13 +5,13 @@ validates input, asks the service for data, and draws screens and charts. The \t
 application: it checks every request again, calls the model, shapes the answer as JSON and turns every failure into one
 error body. The \textbf{model tier} is Assignment~2's \code{Predictor}, with its nine scoring methods and the snapshot
 tables, copied into the back end unchanged. The browser knows only the JSON contract, and the service calls only the
-\code{Predictor}'s public functions, so each tier can change without touching the others.
+\code{Predictor}'s public functions, so each tier can change without touching the others. We number endpoints E1--E20 (Table~\ref{tab:endpoints}), views V1--V8 and charts G1--G6 (Section~\ref{sec:frontend}).
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.74\textwidth]{architecture.pdf}
-\caption{The Explorer as built. Blue is the browser tier, teal the service tier, violet Assignment~2's frozen code;
-dashed parts are optional. Source: the team's own diagram.}
+\includegraphics[width=\textwidth]{architecture-simple.pdf}
+\caption{The Explorer as built. Blue is the browser tier, teal the service tier, violet Assignment~2's frozen code, grey
+files and shared settings; dashed parts are optional. Appendix~\ref{app:whatif} has the detailed diagram. Source: the team's own diagram.}
 \label{fig:architecture}
 \end{figure}
 
@@ -26,10 +26,9 @@ as Assignment~2 produced it, and keep the contract between the tiers explicit an
 \toprule
 \textbf{Choice} & \textbf{Reason}\\
 \midrule
-React~19, TypeScript~7, Vite~8 (Meta Open Source n.d.; Microsoft n.d.; Vite n.d.a) &
+React~19, TypeScript~7, Vite~8 (Meta Open Source n.d.; Microsoft n.d.b; Vite n.d.a) &
 Components and hooks suit screens that update as data arrives; TypeScript checks the API contract at compile time;
-Vite gives a fast dev server and a bundled build. The Assignment~1 prototype already used them, so its screens moved to
-real data without a rewrite.\\
+Vite gives a fast dev server and a bundled build. The Assignment~1 prototype already used them.\\
 Plotly.js~4.1 (Plotly n.d.) &
 Zoom, pan, hover, legend toggles and PNG export are built in; one wrapper keeps six charts consistent; it loads only
 when a chart is drawn.\\
@@ -39,11 +38,11 @@ FastAPI, Pydantic, Uvicorn (Ram\'irez n.d.; Pydantic n.d.; Encode n.d.) &
 Type hints give request validation and a generated OpenAPI file. Python is also the \code{Predictor}'s language, so the
 model is called in-process, with no second service.\\
 Frozen, vendored Assignment~2 code with SHA-256 hashes &
-Scores equal those in the Assignment~2 report. \code{tools/vendor\_a2.py --check} recomputes the hash of each of the 50
+Scores equal those in the Assignment~2 report. a check script (\code{vendor\_a2.py -{}-check}) recomputes the hash of each of the 50
 vendored files, so an accidental edit is caught. Web-only changes live in \code{backend/app/}.\\
 JSON over HTTP, one origin &
 Plain REST with JSON is simple to test and inspect. Vite forwards \code{/api} to Uvicorn (Vite n.d.b), so the browser
-sees one origin and needs no cross-origin set-up in development.\\
+sees one origin.\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -52,27 +51,29 @@ sees one origin and needs no cross-origin set-up in development.\\
 One what-if, the most demanding request, passes through the tiers as follows.
 \begin{enumerate}
 \item \textbf{Browser.} The form checks the amount as a digit string (never a binary float), the direction and the
-time, and sends nothing while a field is invalid. After \code{web.whatIf.debounceMs} (250~ms) of quiet, an older request
+time, and sends nothing while a field is invalid. After 250~ms of quiet, an older request
 is cancelled and a new one is made.
 \item \textbf{Transport.} Axios sends a POST to \code{/api/addresses/\{address\}/what-if} with the amount, direction and
-time as JSON. In development Vite's proxy passes it to Uvicorn on port 8000.
+time as JSON; Vite's proxy passes it to Uvicorn.
 \item \textbf{Service.} Five middleware layers run (request ID, cross-origin rules, body-size limit, compression, ETag).
 Pydantic checks types, the service checks ranges, and one 400 names every faulty field.
 \item \textbf{Model.} The service calls Assignment~2's \code{score\_what\_if} on the address's own history and adds the
-reasons, ranks and flag line. The flag line comes from the API (A2's tuned value, 5.0), never from the browser.
+reasons, the ranks and the flag line, the score at which a transaction is flagged (5.0, A2's tuned value). The flag line comes from the API, never from the browser.
 \item \textbf{Screen.} The interceptor turns any failure into an \code{ApiError}; on success the verdict card, G3 and G4
-redraw. The previous result stays, dimmed, until the new one arrives.
+redraw. 
 \end{enumerate}
-Sections~\ref{sec:backend} and~\ref{sec:ai-integration} document the endpoint and the scoring.
 
 \subsection{Start-up, caching and shared settings}
-\textbf{Model loading.} The \code{Predictor} loads once, on a worker thread in the application's start-up routine
+\begin{itemize}[nosep,leftmargin=*]
+\item \textbf{Model loading.} The \code{Predictor} loads once, on a worker thread in the application's start-up routine
 (Ram\'irez n.d.), and is shared read-only. Until it is ready the health endpoint answers 503, so the browser can tell
-``starting'' from ``down''; the cache is then filled in the background. \textbf{Caching.} Scoring an address is costly and
-its result large, so the service keeps one result per (method, address) in a least-recently-used cache sized to the
-snapshot, and cuts timelines, pages and single transactions from it. The browser also keeps answers for the session,
-because the snapshot never changes. \textbf{Settings.} One file, \code{backend/config/settings.json}, holds thresholds,
-limits, the debounce and the wording; the service validates and serves it (E2) and the browser bundles a copy, so the
-tiers cannot disagree on a limit. \textbf{Optional parts.} Live lookup of an address from Esplora is off by default
-(\code{EXPLORER\_LIVE\_LOOKUP}), so the core application works offline. The language-model Assistant is separate and
-optional; without its weights the service answers with a fixed template.
+``starting'' from ``down''; the cache is then filled in the background.
+\item \textbf{Caching.} Scoring an address is costly and its result large, so the service keeps one result per (method,
+address) in a least-recently-used cache sized to the snapshot, and cuts timelines, pages and single transactions from it.
+The browser also keeps answers for the session, because the snapshot never changes.
+\item \textbf{Settings.} One file, \code{settings.json}, holds thresholds, limits, the debounce and the wording; the service
+validates and serves it (E2) and the browser bundles a copy, so the tiers cannot disagree on a limit.
+\item \textbf{Optional parts.} Live lookup of an address from the Esplora API (Blockstream n.d.) is off by default, so the
+core application works offline. The language-model Assistant is separate and optional; without its weights the service
+answers with a fixed template.
+\end{itemize}

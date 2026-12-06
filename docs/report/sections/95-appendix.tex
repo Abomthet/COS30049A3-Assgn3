@@ -1,11 +1,18 @@
 \providecommand{\TESTSBACKEND}{[n]}\providecommand{\TESTSFRONTEND}{[n]}
 
+\newcommand{\apep}[3]{\par\medskip\noindent\textbf{#1: #2}\ \path{#3}\par\nopagebreak\vspace{2pt}}
+\newenvironment{apspec}{\footnotesize\setlength{\tabcolsep}{3pt}\tabularx{\textwidth}{@{}>{\bfseries}l Y@{}}}{\endtabularx\par}
+
 \section{Complete endpoint reference}\label{app:endpoints}
-All 20 endpoints under \path{/api}, checked against \code{backend/openapi.json}, which the service generates from its own
-code. IDs E1--E20 are the ones used in Section~\ref{sec:backend}. Success codes are 2xx and 3xx; 304 is returned when an
-\code{If-None-Match} header matches the \code{ETag} of an unchanged snapshot response. The error body is described in
-Appendix~\ref{app:errors}. E6, E8, E14 and E15 are documented in full, with examples, in Section~\ref{sec:backend}; the generated reference
-\code{docs/report-material/api-reference.md} covers all 20.
+This appendix documents all 20 endpoints under \path{/api}, which the service lists itself in its generated OpenAPI file; IDs
+E1--E20 are the ones used in Section~\ref{sec:backend}. The base URL is \path{http://localhost:8000}. Request and response bodies are
+JSON with camelCase field names (except the CSV export, E10, and the event stream, E18), and no login is needed. Every endpoint can also be tried in the Swagger page at \path{/docs}.
+Success codes are 2xx and 3xx; 304 is returned when an \code{If-None-Match} header matches the \code{ETag} of an unchanged snapshot
+response. Every endpoint answers 503 while the models are still loading. The error body that goes with every other failure is in
+Appendix~\ref{app:errors}. E6, E8, E14 and E15 are documented in full, with examples, in Section~\ref{sec:backend}; the other 16 follow
+the overview table. The examples were run against the real service on 6 December 2026, using the snapshot address
+\code{1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz}; a long value is shortened with ``...''. Live lookup is switched off by default, so E16--E20
+show the real refusal (403) and the request and response shapes that apply once it is switched on.
 
 \begin{longtable}{@{}l l L{4.7cm} L{3.9cm} L{1.5cm} L{2.2cm}@{}}
 \caption{Every endpoint of the Explorer API.}\label{tab:allendpoints}\\
@@ -37,14 +44,261 @@ E19 & DELETE & \path{/api/live/lookups/{lookup_id}} & Cancels a live lookup & 20
 E20 & DELETE & \path{/api/addresses/{address}} & Forgets a fetched address & 204 & 400, 403, 404, 409, 503 \\
 \end{longtable}
 
+\noindent\textbf{Shared parameters.} \code{address} in a path or body is a Bitcoin address (Base58 or Bech32 text); a malformed one answers
+400, and a valid one outside the snapshot's 28 addresses answers 404 with the status \code{unsupported}. The optional query
+parameter \code{method} chooses which of the nine methods decides the flags and scores; its values are \code{baseline} (the default),
+\code{isolation\_forest}, \code{lof}, \code{kmeans}, \code{dbscan}, \code{regression}, \code{regression\_interval}, \code{fusion} and
+\code{txgpt\_method}. A POST or PUT body must be JSON (415 otherwise), at most 10~kB (413 otherwise), and may not contain unknown fields.
+
+\apep{E1}{GET}{/api/health}
+\begin{apspec}
+Parameters & None. \\
+Response 200 & \texttt{\{status, version, snapshotDate, addressCount, methodCount, assistant, liveLookup, uptimeSeconds\}}. \texttt{assistant} is \texttt{ready}, \texttt{loading}, \texttt{not\_installed} or \texttt{off}; \texttt{liveLookup} is a boolean. \\
+Other codes & 503 while the models load (the standard error body). \\
+\end{apspec}
+\begin{lstlisting}
+GET /api/health
+200 {"status": "ok", "version": "0.1.0", "snapshotDate": "2026-10-22", "addressCount": 28, "methodCount": 9,
+     "assistant": "ready", "liveLookup": false, "uptimeSeconds": 5.1}
+\end{lstlisting}
+
+\apep{E2}{GET}{/api/config}
+\begin{apspec}
+Parameters & None; honours \code{If-None-Match}. \\
+Response 200 & \texttt{\{snapshot\{snapshotDate, source, addressCount, method\{id, name, flagAbsZ, contributingAbsZ, note\}, \ldots\}, limitationLine, features[\{id, name, description, unit\}], history\{minTx, minSpanDays\}, thresholds\{flagAbsZ, contributingAbsZ\}, defaultMethod, web\{whatIf, lists, requests, charts, watchlist, live, \ldots\}\}}. The \texttt{web} block holds the limits the form checks (amount range, page sizes, label and note lengths). \\
+Other codes & 304; 503. \\
+\end{apspec}
+\begin{lstlisting}
+GET /api/config
+200 {"snapshot": {"snapshotDate": "2026-10-22", "source": "Blockstream Esplora", "addressCount": 28,
+       "method": {"id": "baseline", "name": "Baseline", "flagAbsZ": 5.0, "contributingAbsZ": 2.0, ...}},
+     "limitationLine": "Flagged as unusual for this address, not proof of wrongdoing.",
+     "features": [{"id": "F1", "name": "Size", "unit": "BTC", ...}, ...],
+     "history": {"minTx": 10, "minSpanDays": 14.0}, "thresholds": {"flagAbsZ": 5.0, "contributingAbsZ": 2.0},
+     "defaultMethod": "baseline",
+     "web": {"whatIf": {"minAmountBtc": 1e-08, "maxAmountBtc": 21000000.0, ...}, "lists": {"pageSize": 50, "maxPageSize": 200}, ...}}
+\end{lstlisting}
+
+\apep{E3}{GET}{/api/addresses}
+\begin{apspec}
+Parameters & Query: \texttt{method} (optional, one of the nine method names above). No path parameter or body. \\
+Response 200 & \texttt{\{snapshot\{\ldots\}, addresses[\{address, firstSeen, lastSeen, txCount, scoredCount, flaggedCount, history, kind, source\}]\}}. \texttt{history} is \texttt{sufficient} or not; \texttt{source} is \texttt{snapshot} (other values appear only for fetched addresses when live lookup is on). \\
+Other codes & 304; 400 (unknown \texttt{method}); 503. \\
+\end{apspec}
+\begin{lstlisting}
+GET /api/addresses
+200 {"snapshot": {...}, "addresses": [{"address": "36V7afbhZnvpMpBJmZf7XJKDeL2vtHDB6L", "firstSeen": "2025-10-12T19:35:21Z",
+     "lastSeen": "2026-10-22T05:24:39Z", "txCount": 700, "scoredCount": 683, "flaggedCount": 26,
+     "history": "sufficient", "kind": "p2sh", "source": "snapshot"}, ...]}      (28 entries)
+\end{lstlisting}
+
+\apep{E4}{POST}{/api/lookup}
+\begin{apspec}
+Parameters & No path or query parameters. Body: \texttt{\{"address": string\}} (required). \\
+Response 200 & \texttt{\{status: "supported", address, summary\{address, firstSeen, lastSeen, txCount, scoredCount, flaggedCount, history, kind, source\}\}}. \\
+Other codes & 400 (not a Bitcoin address; \texttt{fields[]} names \texttt{address}); 404 (valid but not in the snapshot: status \texttt{unsupported}, with \texttt{examples[]} of three addresses that work and \texttt{canLookupLive}); 413; 415; 503. \\
+\end{apspec}
+\begin{lstlisting}
+POST /api/lookup   {"address": "1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz"}
+200 {"status": "supported", "address": "1Bbcsfxj...", "summary": {"firstSeen": "2024-05-16T05:16:19Z",
+     "lastSeen": "2026-10-19T14:10:25Z", "txCount": 377, "scoredCount": 367, "flaggedCount": 3,
+     "history": "sufficient", "kind": "p2pkh", "source": "snapshot", ...}}
+POST /api/lookup   {"address": "1BoatSLRHtKNngkdXEeobR76b53LETtpyT"}
+404 {"status": "unsupported", "message": "This address is not one of the 28 in the snapshot.", "requestId": "d99295ad227f",
+     "examples": ["36V7afbhZnvpMpBJmZf7XJKDeL2vtHDB6L", "3HTmUj5wFDQZ2TF8SAcngV7EQ88rptx35D", ...], "canLookupLive": false}
+POST /api/lookup   {"address": "abc"}
+400 {"status": "invalid", "message": "That isn't a Bitcoin address.", "hint": "Check the value and try again.",
+     "fields": [{"name": "address", "message": "Not a Bitcoin address."}], "requestId": "94c28142c607"}
+\end{lstlisting}
+
+\apep{E5}{GET}{/api/addresses/{address}/timeline}
+\begin{apspec}
+Parameters & Path: \texttt{address}. Query: \texttt{method} (optional). No body. \\
+Response 200 & \texttt{\{address, snapshot\{\ldots\}, range\{start, end\}, days[\{date, txCount, flaggedCount\}], totals\{txCount, scoredCount, flaggedCount, flaggedDays\}, history\{status, txCount, spanDays, required\{minTx, minSpanDays\}, firstScoredDate\}, live\}}. Only days with at least one transaction are listed (UTC dates). \\
+Other codes & 304; 400; 404; 503. \\
+\end{apspec}
+\begin{lstlisting}
+GET /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/timeline
+200 {"address": "1Bbcsfxj...", "snapshot": {...}, "range": {"start": "2024-05-16T05:16:19Z", "end": "2026-10-19T14:10:25Z"},
+     "days": [{"date": "2024-05-16", "txCount": 1, "flaggedCount": 0}, ...],
+     "totals": {"txCount": 377, "scoredCount": 367, "flaggedCount": 3, "flaggedDays": 3},
+     "history": {"status": "sufficient", "txCount": 377, "spanDays": 886.37, "required": {"minTx": 10, "minSpanDays": 14.0},
+       "firstScoredDate": "2024-07-11"}, "live": null}
+\end{lstlisting}
+
+\apep{E7}{GET}{/api/transactions/{txid}}
+\begin{apspec}
+Parameters & Path: \texttt{txid} (64 hexadecimal characters). Query: \texttt{address} (required; the address the transaction belongs to) and \texttt{method} (optional). No body. \\
+Response 200 & \texttt{\{scored, flagged, score, method\{id, name, flagAbsZ, \ldots\}, features[\{id, name, description, value, usual, z, role\}], comparison[\{label, description, txCount, start, end, \ldots\}], reasons[\{feature, label, level, valueText, usualText\}], explanation, scores\{\}, flags\{\}, ranks\{\}, limitation, \ldots\}}. \texttt{scores}, \texttt{flags} and \texttt{ranks} hold one entry per method. \\
+Other codes & 304; 400 (for example a txid that is not 64 hexadecimal characters); 404 (not a transaction of that address); 422 (too little earlier history to score it; the body gives the transaction's facts and the counts); 503. \\
+\end{apspec}
+\begin{lstlisting}
+GET /api/transactions/c91d9fbb...3140?address=1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz
+200 {"scored": true, "flagged": true, "score": 5.607, "method": {"id": "baseline", "flagAbsZ": 5.0, ...},
+     "features": [{"id": "F1", "name": "Size", "value": 0.0011126, "usual": 0.002917, "z": -2.8535, "role": "contributing"}, ...],
+     "reasons": [{"feature": "F4", "label": "Small for a received amount", "level": "flag", "valueText": "0.4x", "usualText": "1.4x"}, ...],
+     "explanation": "- Small for a received amount: 0.4x its usual size ...",
+     "scores": {"baseline": 5.607, "isolation_forest": 0.5242, "lof": 1.4650, ...},
+     "flags": {"baseline": true, "isolation_forest": false, ...}, "ranks": {...},
+     "limitation": "Flagged as unusual for this address, not proof of wrongdoing."}
+GET /api/transactions/aaaa...aaaa?address=1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz
+404 {"status": "not_found", "message": "This transaction isn't in the snapshot for this address.", "hint": "Pick one from the list.", ...}
+\end{lstlisting}
+
+\apep{E9}{POST}{/api/addresses/{address}/what-if/curve}
+\begin{apspec}
+Parameters & Path: \texttt{address}. Body, unknown fields refused: \texttt{direction} (\texttt{"in"} or \texttt{"out"}, required); \texttt{time} (ISO~8601 with a zone, required; at most five years after the address's last transaction); and the amounts, given either as \texttt{amountsBtc} (a list of numbers or decimal strings above 0) or as \texttt{minBtc}, \texttt{maxBtc} and \texttt{points} (an integer of at least 2; the default is 41 points and the limit 61). Amounts must lie between 0.00000001 and 21,000,000~BTC. \\
+Response 200 & \texttt{\{address, direction, time, usualBtc, decidingMethod, amountsBtc[], methods[\{id, name, threshold, scores[], flags[]\}], notAvailable[]\}}. Each method's \texttt{scores} and \texttt{flags} line up with \texttt{amountsBtc}; a method that cannot score new input is listed in \texttt{notAvailable}. \\
+Other codes & 400 (all bad fields named); 404; 413; 415; 422 (too little history before \texttt{time}); 503. \\
+\end{apspec}
+\begin{lstlisting}
+POST /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/what-if/curve
+{"direction": "out", "time": "2026-10-20T12:00:00Z", "amountsBtc": [0.001, 0.05]}
+200 {"address": "1Bbcsfxj...", "direction": "out", "time": "2026-10-20T12:00:00Z", "usualBtc": 0.000525,
+     "decidingMethod": "baseline", "amountsBtc": [0.001, 0.05],
+     "methods": [{"id": "baseline", "name": "Baseline", "threshold": 5.0, "scores": [0.9493, 5.9755], "flags": [false, true]},
+                 {"id": "isolation_forest", "name": "Isolation Forest", "threshold": 0.5886, "scores": [0.3987, 0.5565],
+                  "flags": [false, false]}, ...],
+     "notAvailable": ["txgpt_method", ...]}
+\end{lstlisting}
+
+\apep{E10}{GET}{/api/addresses/{address}/export}
+\begin{apspec}
+Parameters & Path: \texttt{address}. Query, all optional: \texttt{format} (\texttt{csv} default, or \texttt{json}); the same filters as E6 (\texttt{date}, \texttt{from}, \texttt{to}, \texttt{status}, \texttt{direction}, \texttt{sort}, \texttt{method}), but no paging: every matching row is exported. No body. \\
+Response 200 & CSV: a download (\texttt{Content-Disposition: attachment}) with one header row and one row per transaction; every row ends with the limitation line. JSON: \texttt{\{address, snapshotDate, method, limitation, count, transactions[\{address, txid, time, direction, receivedSats, sentSats, netSats, scored, flagged, method, score, features[], mainReason, flaggedBy[], sourceUrl, snapshotDate, limitation\}]\}}. \\
+Other codes & 304; 400; 404; 503. \\
+\end{apspec}
+\begin{lstlisting}
+GET /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/export?status=flagged
+200 text/csv; filename="1Bbcsfxj-2026-10-22.csv"
+address,txid,time_utc,direction,received_btc,sent_btc,net_btc,scored,flagged,deciding_method,score,size_btc,size_usual_btc,
+size_z,burst_count,...,relative_size_z,main_reason,flagged_by,source_url,snapshot_date,limitation
+1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz,c91d9fbb...3140,2024-07-11T03:32:50Z,in,0.00111260,0.00000000,0.00111260,true,true,baseline,
+5.607056,0.0011126,0.00291708,-2.853519,1,1,0,...,-5.607056,Small for a received amount,baseline,https://blockstream.info/tx/c91d...,
+2026-10-22,"Flagged as unusual for this address, not proof of wrongdoing."
+GET /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/export?status=flagged&format=json
+200 {"address": "1Bbcsfxj...", "snapshotDate": "2026-10-22", "method": "baseline", "limitation": "Flagged as unusual ...",
+     "count": 3, "transactions": [{"txid": "c91d9fbb...3140", "time": "2024-07-11T03:32:50Z", "direction": "in",
+     "receivedSats": 111260, "sentSats": 0, "netSats": 111260, "scored": true, "flagged": true, "score": 5.607, ...}, ...]}
+\end{lstlisting}
+
+\apep{E11}{GET}{/api/methods}
+\begin{apspec}
+Parameters & None. \\
+Response 200 & \texttt{\{defaultMethod, methods[\{id, name, longName, family, description, threshold, scoresNewInput, evaluation\{meanRecall\{value, ciLow, ciHigh\}, recallByPattern\{spike, burst, dormant\}, flagRate\}\}]\}}: nine methods, with the test results from Assignment~2 (recall with a confidence interval). \\
+Other codes & 304; 503. \\
+\end{apspec}
+\begin{lstlisting}
+GET /api/methods
+200 {"defaultMethod": "baseline", "methods": [{"id": "baseline", "name": "Baseline", "longName": "Robust z baseline",
+     "family": "statistics", "description": "How far it strays from this address's usual size, pace and gap. ...",
+     "threshold": 5.0, "scoresNewInput": true,
+     "evaluation": {"meanRecall": {"value": 0.655, "ciLow": 0.546, "ciHigh": 0.753},
+                    "recallByPattern": {"spike": {...}, "burst": {...}, "dormant": {...}}, "flagRate": 0.104}}, ...]}
+\end{lstlisting}
+
+\apep{E12}{POST}{/api/explanations}
+\begin{apspec}
+Parameters & No path or query parameters. Body, unknown fields refused: \texttt{address} (required) and either \texttt{txid} (a snapshot transaction of that address) or \texttt{whatIf} (a hypothetical transaction, with the same \texttt{amountBtc}, \texttt{direction} and \texttt{time} fields as E8). \\
+Response 200 & \texttt{\{txid, flagged, explanation, source, cached, attempts[\{source, failedChecks[]\}], skippedWriters, limitation, seconds\}}. \texttt{source} says what wrote the text (the Assistant model or the fixed template); text that fails the guard checks is replaced by the template. \\
+Other codes & 400; 404; 413; 415; 422 (too little history); 429 (the Assistant is writing another answer; wait \texttt{Retry-After} seconds); 503. \\
+\end{apspec}
+\begin{lstlisting}
+POST /api/explanations
+{"address": "1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz", "txid": "c91d9fbb...3140"}
+200 {"txid": "c91d9fbb...3140", "flagged": true,
+     "explanation": "Baseline marks this transaction as unusual for its address.\nThe reasons, strongest first:\n- Small for a received amount: 0.4x ...\nFlagged as unusual for this address, not proof of wrongdoing.",
+     "source": "text150m", "cached": true, "attempts": [{"source": "text150m", "failedChecks": []}],
+     "skippedWriters": {}, "limitation": "Flagged as unusual for this address, not proof of wrongdoing.", "seconds": 0.0}
+\end{lstlisting}
+
+\apep{E13}{GET}{/api/watchlist}
+\begin{apspec}
+Parameters & None. \\
+Response 200 & \texttt{\{entries[\{address, label, note, addedAt, updatedAt, summary\{\ldots\}\}]\}}, each entry as returned by E14, newest first. \\
+Other codes & 503. \\
+\end{apspec}
+\begin{lstlisting}
+GET /api/watchlist
+200 {"entries": []}
+(after PUT /api/watchlist/1Bbcsfxj... as in Section 4: {"entries": [{"address": "1Bbcsfxj...", "label": "Running example", ...}]})
+\end{lstlisting}
+
+\apep{E16}{POST}{/api/live/lookups}
+\begin{apspec}
+Parameters & Body: \texttt{address} (required) and \texttt{maxTx} (optional integer: how many of the address's most recent confirmed transactions to fetch; the limits and default, 50 to 1000 and 500, are in E2's \texttt{web.live}). \\
+Response & \textbf{202 Accepted} when a lookup starts, \textbf{200} when a recent result is served from the cache (when live lookup is on): \texttt{\{id, address, status, progress\{pages, transactions, cap, total\}, maxTx, startedAt, finishedAt, error, cached, links\{status, events\}\}}; \texttt{links} gives the paths of E17 and E18. \\
+Other codes & 400; 403 (live lookup is switched off, the default); 404; 409 (a snapshot address, or a lookup for that address is running); 413; 415; 429 (too many lookups this hour); 502 and 504 (the public blockchain service failed or timed out); 503. \\
+\end{apspec}
+\begin{lstlisting}
+POST /api/live/lookups   {"address": "1BoatSLRHtKNngkdXEeobR76b53LETtpyT"}
+403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "0dc9a0a2aa0f"}
+\end{lstlisting}
+
+\apep{E17}{GET}{/api/live/lookups/{lookup_id}}
+\begin{apspec}
+Parameters & Path: \texttt{lookup\_id} (the \texttt{id} returned by E16). No query or body. \\
+Response 200 & The lookup object shown for E16, with \texttt{status} (\texttt{queued}, \texttt{fetching}, \texttt{scoring}, \texttt{done}, \texttt{failed} or \texttt{cancelled}), \texttt{progress} and \texttt{error}. \\
+Other codes & 403 (switched off); 404 (unknown id); 503. \\
+\end{apspec}
+\begin{lstlisting}
+GET /api/live/lookups/abc
+403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "f52a87c2e79f"}
+\end{lstlisting}
+
+\apep{E18}{GET}{/api/live/lookups/{lookup_id}/events}
+\begin{apspec}
+Parameters & Path: \texttt{lookup\_id}. No query or body. \\
+Response 200 & A stream of server-sent events (\texttt{text/event-stream}) that carries the lookup's progress until it ends; the front end uses it for the progress bar. \\
+Other codes & 403 (switched off); 404; 503. \\
+\end{apspec}
+\begin{lstlisting}
+GET /api/live/lookups/abc/events
+403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "a6a40025f2fc"}
+\end{lstlisting}
+
+\apep{E19}{DELETE}{/api/live/lookups/{lookup_id}}
+\begin{apspec}
+Parameters & Path: \texttt{lookup\_id}. No query or body. \\
+Response & \textbf{204 No Content}, no body, when the lookup is cancelled. \\
+Other codes & 403 (switched off); 404; 503. \\
+\end{apspec}
+\begin{lstlisting}
+DELETE /api/live/lookups/abc
+403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "17127db713ba"}
+\end{lstlisting}
+
+\apep{E20}{DELETE}{/api/addresses/{address}}
+\begin{apspec}
+Parameters & Path: \texttt{address} (an address fetched by live lookup). No query or body. \\
+Response & \textbf{204 No Content}, no body, when the fetched address and its cached result are removed. \\
+Other codes & 400; 403 (switched off); 404; 409 (a snapshot address cannot be forgotten); 503. \\
+\end{apspec}
+\begin{lstlisting}
+DELETE /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz
+403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "20c10d40273d"}
+\end{lstlisting}
+
+\noindent\textbf{Documented in full in Section~\ref{sec:backend}.} E6 (GET, the transaction rows; errors 400, 404, 503, and 304 for an unchanged
+page), E8 (POST, the what-if verdict; errors 400, 404, 413, 415, 422, 503), E14 (PUT, add or replace a watchlist entry; 201 or 200, errors 400, 404, 409, 413, 415, 503)
+and E15 (DELETE, remove an entry; 204, errors 400, 404, 503).
+
 \section{Error body and status codes}\label{app:errors}
-{\raggedright Every failure, from any endpoint, has the same JSON body (\code{backend/app/schemas/errors.py}). \code{status} is for code,
+{\raggedright Every failure, from any endpoint, has the same JSON body. \code{status} is for code,
 \code{message} and \code{hint} are plain words that are safe to show, \code{fields[]} lists each form field at fault
 (\code{name}, \code{message}) and \code{requestId} matches the server's log line. Some statuses add keys:
 \code{examples} and \code{canLookupLive} with \code{unsupported}; \code{transaction}, \code{history} and
 \code{firstScoredDate} with \code{insufficient\_history}. A body never contains a stack trace, a file path or an echo of the
 input. Validation faults answer 400, not FastAPI's default 422, so that 422 keeps one meaning: too little history
-(Mod-8 in Appendix~\ref{app:mods}).\par}
+(modification Mod-8 in Appendix~\ref{app:mods}). Figure~\ref{fig:lifecycle} shows where the error path leaves the normal path of a GET request: the
+middleware layers add the request identifier and the cache headers, and a failure raised anywhere below them is turned into this one body
+in one place.\par}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{request-lifecycle.pdf}
+\caption{One GET request through the middleware to the cache and back (with \code{ETag} and 304), and the error path. Source: the team's own diagram.}\label{fig:lifecycle}
+\end{figure}
 
 \begin{longtable}{@{}l L{4.6cm} L{10.2cm}@{}}
 \caption{HTTP status codes and the \code{status} value that comes with them.}\label{tab:statuses}\\
@@ -69,29 +323,29 @@ input. Validation faults answer 400, not FastAPI's default 422, so that 422 keep
 \end{longtable}
 \code{server\_error} (500) is the fallback for an unexpected fault.
 
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.78\textwidth]{request-lifecycle.pdf}
-\caption{One GET request through the middleware to the cache and back (with \code{ETag} and 304), and the error path. Source: the team's own diagram.}\label{fig:lifecycle}
-\end{figure}
+\section{Detailed architecture and the path of one request}\label{app:whatif}
+Figure~\ref{fig:architecture-detailed} is the detailed version of the architecture diagram in Section~\ref{sec:architecture}: it names every
+layer and component of the two tiers. Figure~\ref{fig:whatifflow} follows one what-if request through them, from the form to the verdict.
+\input{sections/fig-architecture-detailed}
 
-\section{The path of one what-if request}\label{app:whatif}
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.9\textwidth]{whatif-flow.pdf}
 \caption{A what-if request from the form to the verdict. Source: the team's own diagram.}\label{fig:whatifflow}
 \end{figure}
+In the figures, Mod-$n$ is modification $n$ in Appendix~\ref{app:mods}, G3--G5 are the charts of Section~\ref{sec:frontend}, and names ending in .tsx or .py are source files.
 The form checks the amount in the browser, so an invalid value never leaves the page. The server then checks it again,
 builds the features of the hypothetical transaction from the address's earlier history, scores it with every method that
 can score new input, and returns each verdict with the flag threshold of 5.0 from E2.
+\clearpage
 
 \section{Changes made for web deployment}\label{app:mods}
-Assignment~2's runtime is copied unchanged and protected by hashes (\code{backend/A2\_VENDOR.json}). Every change made
-for the web is in \code{backend/app/} and is listed in \code{backend/MODIFICATIONS.md}, with the test that covers it; the
+Assignment~2's runtime is copied unchanged and protected by hashes (a file of fingerprints kept with the back end). Every change made
+for the web is made in the web layer only and is listed, with the test that covers it, in the project's modifications log; the
 table gives each change in short form. Mod-10 was planned and not built.
 
 \begin{longtable}{@{}L{1.5cm} L{7.7cm} L{6.3cm}@{}}
-\caption{Modifications for the web (from \code{backend/MODIFICATIONS.md}).}\label{tab:allmods}\\
+\caption{Modifications for the web (from the project's modifications log).}\label{tab:allmods}\\
 \toprule \textbf{No.} & \textbf{Change} & \textbf{Reason}\\ \midrule
 \endfirsthead
 \toprule \textbf{No.} & \textbf{Change} & \textbf{Reason}\\ \midrule
@@ -107,7 +361,7 @@ Mod-5 & A batched feature build scores many what-if amounts in one call (E9); E8
 Mod-6 & A what-if that cannot be scored answers 422 with the history counts and the first day that could be scored; a time too far ahead answers 400. & Assignment~1's meaning of 422; the form can name a date that works.\\
 Mod-7 & \code{method=} gives a request a \code{Predictor} that shares the loaded tables and differs in the deciding method. & The user chooses which method decides.\\
 (http) & \code{ETag} with 304 on snapshot GETs; a body over the size limit answers 413. & A repeat request costs a 304; large bodies are refused before parsing.\\
-Mod-8 & The package's exceptions become 404, 422, 400 and 503 in \code{core/errors.py} only; validation errors answer 400. & One error body and one meaning for 422.\\
+Mod-8 & The package's exceptions become 404, 422, 400 and 503 in one error module only; validation errors answer 400. & One error body and one meaning for 422.\\
 Mod-9 & The optional Assistant service (E12) loads on first use, writes one answer at a time (429 otherwise), caches answers, and keeps Assignment~2's guardrail. & A web service must not fail without an optional 610~MB file, or show text no check has judged.\\
 Mod-11 & Assignment~2's frozen models are applied to a fetched address by the route Assignment~2 used for held-out data (live lookup, E16--E20). & Live lookup must not change Assignment~2's results; a snapshot address scores as before.\\
 Mod-12 & Two of Assignment~2's explanation headlines are reworded and every BTC amount gets eight decimals. & The text repeated itself and disagreed with the screen.\\
@@ -125,11 +379,11 @@ Mod-23 & A missing or corrupt cache file drops only its own address. & One bad f
 \end{longtable}
 
 \section{Running the application}\label{app:run}
-Needs conda (Python 3.11) and Node.js 22 or later (\code{README.md}). Back end, from the repository root:
+Needs conda (Python 3.11) and Node.js 22 or later (the project's README gives the details). Back end, from the repository root:
 \begin{lstlisting}[language={}]
 cd backend
 conda env create -f environment.yml && conda activate cos30049-a3
-uvicorn app.main:app --port 8000         # ready about one second after the start
+uvicorn app.main:app --port 8000         # ready in about a second or less
 python -m pytest -q                      # full suite, about 2 minutes ("-m 'not slow'" is quicker)
 python tools/vendor_a2.py --check        # from the repository root: Assignment 2's files are unchanged
 \end{lstlisting}
@@ -144,10 +398,9 @@ npm run e2e                              # browser tests (Chromium, Firefox, Web
 {\raggedright \code{GET /api/health} on port 8000 shows the service state. Live lookup is off by default; setting \code{EXPLORER\_LIVE\_LOOKUP=on} turns it on.\par}
 
 \section{Testing summary}\label{app:testing}
-\textbf{Automated tests.} The back end has \TESTSBACKEND{} pytest tests, which run with warnings as errors. The front end has
-\TESTSFRONTEND{} Vitest tests. Playwright browser tests of six user journeys, run in Chromium, Firefox and WebKit at 390, 820
-and 1280~px wide, last gave 462 passed, 42 skipped by design and 0 failed on 21 November 2026 (the milestone 3 record,
-\code{docs/TEST\_LOG.md}).
+\textbf{Automated tests.} The back end has \TESTSBACKEND{} pytest tests (pytest-dev n.d.), which run with warnings as errors. The front end has
+\TESTSFRONTEND{} Vitest tests (Vitest n.d.). Playwright browser tests (Microsoft n.d.a) of six user journeys, run in Chromium, Firefox and WebKit at 390, 820
+and 1280~px wide, last gave 462 passed, 42 skipped by design and 0 failed in the last full run, on 21 November 2026 (the milestone 3 record in the project's test log), before the chart restyle of 1 December. The unit and API suites were re-run on 6 December 2026: \TESTSBACKEND{} back-end and \TESTSFRONTEND{} front-end tests passed.
 
 \textbf{Documented manual tests.} Team members tested the running system by hand and recorded each test with its input,
 expected result, the screenshot or response, and the outcome. All 14 passed. Their records follow unchanged as
@@ -197,7 +450,7 @@ Cao Tri Tran in person that AI use for this project was acceptable.
 Cao Tri Tran. A lead model (Claude Opus 5.5) planned the work, wrote task descriptions, reviewed each change and ran the
 checks. Smaller models did bounded tasks under that review: Claude Sonnet 5.5 for features and tests, Claude Haiku 5.5 for
 mechanical work, and one Claude Fable 5.2 subagent for the first architecture figures (13 November). One session on 1 December
-used Antigravity (Gemini) for the visual remake of the charts. Each session is a row in \code{docs/AI\_USE\_LOG.md}, with the
+used Antigravity (Gemini) for the visual remake of the charts. Each session is a row in the project's AI-use log (in the source code ZIP), with the
 date, member, tool and model, purpose, where the output went, and how it was checked.
 
 \textbf{What it produced.} Claude Code generated most of the application's source code, the tests and much of the documentation
@@ -213,4 +466,4 @@ checked each statement against the code and measurement files. The team reviewed
 
 \textbf{How we checked it.} The test suites ran on a clean copy of each commit before it was pushed, and claims in the AI's
 own reports were checked against the code and test results; several were found wrong and corrected. Milestone gates were run from a
-fresh clone (\code{docs/TEST\_LOG.md}).
+fresh clone (the project's test log, in the source code ZIP).

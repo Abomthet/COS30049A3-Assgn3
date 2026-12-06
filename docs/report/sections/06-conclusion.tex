@@ -2,18 +2,19 @@
 \providecommand{\TESTSBACKEND}{[n]}\providecommand{\TESTSFRONTEND}{[n]}
 For each of the 28 snapshot addresses (7,966 transactions) the Explorer shows activity day by day and
 marks the days and transactions that are unusual \emph{for that address}, with the reason in plain words. The practical
-insight is where to look first and why, and the what-if lab shows what would be flagged if an amount, direction or time
-changed. The 20 documented endpoints serve Assignment~2's frozen models, which were not retrained. \TESTSBACKEND{} back-end
-tests, \TESTSFRONTEND{} front-end tests and browser tests in three browsers support the work (Appendix~\ref{app:testing}).
+insight is where to look first and why. For the running example, address \code{1Bbcsfxj...}, 3 of its 377 transactions are
+flagged (367 were scored), on 3 days, each with a plain-word reason, so an analyst or student researcher starts with 3
+transactions instead of 377 and can decide which deserve a closer look. The what-if lab shows what would be flagged if an
+amount, direction or time changed. The 20 documented endpoints serve Assignment~2's frozen models, which were not
+retrained. Appendix~\ref{app:testing} summarises the testing.
 
 \textbf{Limitations.} (1)~Each address is compared only with itself, so an address or transaction with too little
 earlier history cannot be scored and the API answers 422. (2)~The methods are unsupervised and the data has no
 ground-truth labels, so a score is a statistical statement, not a finding about the people behind the address
 (Chandola, Banerjee and Kumar 2009); this is why every flag and export row carries the line \limitation{} (3)~The snapshot is
-fixed (22 October 2026), and live lookup is off by default. (4)~The watchlist is one SQLite file on
+fixed (22 October 2026). (4)~The watchlist is one SQLite file (SQLite n.d.) on
 the user's machine, with no accounts. (5)~The optional Assistant needs 610~MB of separate weights; without them every
 explanation is the template text.
 
 \textbf{Future enhancements.} We would refresh the snapshot on a schedule or turn live lookup on by default; add a watch mode that alerts the user to new unusual activity on watched addresses; add accounts and HTTPS so a
-shared deployment is safe; package both servers for one-command container deployment; and extend the method to more
-features or other chains.
+shared deployment is safe; and extend the method to more features or other chains.

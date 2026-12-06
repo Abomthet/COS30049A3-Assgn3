@@ -3,23 +3,22 @@
 
 \subsection{FastAPI server setup}
 The back end is a FastAPI service (FastAPI 0.162.4, Pydantic 2.14.3, Uvicorn 0.54.0, Python 3.11) that wraps Assignment~2's
-\texttt{Predictor} and serves 20 JSON operations under \texttt{/api} (Ramírez n.d.; Pydantic n.d.; Encode n.d.). We start it with
-\texttt{uvicorn app.main:app --port 8000}.
+\texttt{Predictor} and serves 20 operations under \texttt{/api} (Ramírez n.d.; Pydantic n.d.; Encode n.d.). We start it with
+\texttt{uvicorn app.main:app -{}-port 8000}.
 We chose FastAPI for four reasons.
 (1)~It validates input from type hints through Pydantic, so a rule is written once and enforced on every request.
 (2)~It generates the OpenAPI 3.1 schema (OpenAPI Initiative 2021) and the Swagger page at \texttt{/docs} from the same code, so the documentation
 cannot drift from the implementation; the front end generates its TypeScript types from the exported \texttt{openapi.json}.
-(3)~It is asynchronous, so a slow job never blocks other requests.
+(3)~It is asynchronous, so model loading and slow input/output run without blocking other requests.
 (4)~It is Python, so it loads Assignment~2's pickled scikit-learn models directly (Pedregosa et al. 2011), with the same pinned library versions.
 
 \textbf{Application factory and start-up.} \texttt{create\_app()} in \texttt{app/main.py} wires the service in one place. Its lifespan
 hook starts a background task that loads the \texttt{Predictor} on a worker thread, so the event loop stays free.
 Until the load ends, \texttt{GET /api/health} (E1) and every data endpoint answer 503, so the front end can tell ``starting'' from ``down''.
-The models load once and are shared read-only. A run for this report was ready 0.5~s after start. Five middleware layers wrap every request, outermost first:
+The models load once and are shared read-only. The service is ready in about a second or less. Five middleware layers wrap every request, outermost first:
 \emph{RequestContext} (an \texttt{X-Request-ID} on every response and one access-log line), \emph{CORS} (the front end's origins; GET, POST, PUT and DELETE only),
 \emph{BodyLimit} (413 over 10~kB), \emph{GZip} (bodies over 1~kB) and \emph{ETag} (a weak ETag on snapshot GETs, 304 when it matches).
-The code has four layers: thin routers in \texttt{app/api/}, business rules in \texttt{app/services/}, Pydantic models in \texttt{app/schemas/},
-and shared settings, errors and middleware in \texttt{app/core/}.
+The code has four layers: thin routers, business rules (services), Pydantic models, and shared settings, errors and middleware.
 
 \subsection{RESTful design, validation and error handling}
 Resources are nouns (\path{/addresses/{address}/transactions}, \path{/watchlist/{address}}), and the four methods follow
@@ -29,17 +28,17 @@ check is computed from the body and not stored. PUT creates or replaces a watchl
 \textbf{Validation has three layers.} First, Pydantic checks types, enumerations and the shape of a body; unknown fields are refused.
 Second, service rules check the limits in \texttt{settings.json}, which E2 also serves so the form checks the same numbers: an amount from 0.00000001 to 21,000,000~BTC,
 a time at most five years after the address's last transaction, \texttt{pageSize} up to 200, a watchlist label up to 40 and a note up to 500 characters.
-\texttt{core/errors.py} runs both layers on one request, so a single \textbf{400} names every field at fault (Mod-13), and a user fixes all problems in one go.
+\texttt{core/errors.py} runs both layers on one request, so a single \textbf{400} names every field at fault (modification 13, Appendix~\ref{app:mods}), and a user fixes all problems in one go.
 Third, the history rule: an address needs at least 10 earlier transactions over 14 days before a transaction can be scored, otherwise the answer is \textbf{422}.
-We use 400 for validation, not FastAPI's default 422, so that 422 keeps one meaning (``too little history'') and a client can read every 4xx by its \texttt{status} field.
+We use 400 for validation, not FastAPI's default 422, so that 422 keeps one meaning (``too little history'').
 
 \textbf{One error module.} Services raise domain exceptions and never see HTTP. \texttt{app/core/errors.py} is the only place that maps them to a status code
-and builds the standard body \texttt{\{status, message, hint, fields[], requestId\}}. A body never carries a stack trace or a file path, and its \texttt{requestId} matches the server log line.
+and builds the standard body \texttt{\{status, message, hint, fields[], requestId\}}. A body never carries a stack trace, and its \texttt{requestId} matches the server log line.
 
-\textbf{Status codes.} Every failure keeps one meaning: \textbf{400} \texttt{invalid} (a bad value; \texttt{fields[]} names each one), \textbf{404} \texttt{not\_found} or \texttt{unsupported} (an address outside the 28 in the snapshot; the body lists three that work), \textbf{409} \texttt{conflict} (for example a full watchlist), \textbf{413} and \textbf{415} (a body over 10~kB, or not JSON), \textbf{422} \texttt{insufficient\_history} (the body gives the counts), \textbf{429} \texttt{rate\_limited} (one Assistant answer is written at a time), \textbf{503} \texttt{unavailable} (models still loading), and \textbf{403}, \textbf{502} and \textbf{504} for the optional live lookup. A snapshot GET also answers \textbf{304} when the client's ETag still matches. Appendix~A gives every code per endpoint.
+\textbf{Status codes.} Each status code has one documented meaning: \textbf{400} \texttt{invalid} (a bad value; \texttt{fields[]} names each one), \textbf{404} \texttt{not\_found} or \texttt{unsupported} (an address outside the 28 in the snapshot; the body lists three that work), \textbf{409} \texttt{conflict} (for example a full watchlist), \textbf{413} and \textbf{415} (a body over 10~kB, or not JSON), \textbf{422} \texttt{insufficient\_history} (the body gives the counts), \textbf{429} \texttt{rate\_limited} (one Assistant answer is written at a time), \textbf{503} \texttt{unavailable} (models still loading), and \textbf{403}, \textbf{502} and \textbf{504} for the optional live lookup. A snapshot GET also answers \textbf{304} when the client's ETag still matches. Appendix~A gives every code per endpoint.
 
 \subsection{API endpoint documentation}
-The base URL is \texttt{http://localhost:8000}. Bodies are JSON with camelCase fields; there is no login.
+The base URL is \texttt{http://localhost:8000}. Request and response bodies are JSON with camelCase fields, except the CSV export (E10) and the event stream (E18); there is no login.
 Table~\ref{tab:endpoints} lists all 20 operations; every one can also be tried at \texttt{/docs}. Every operation answers 503 while the models load; Appendix~A gives every error code.
 Four operations, one per HTTP method, are documented in full: E6 (GET, scored transactions), E8 (POST, the core prediction flow), E14 (PUT) and E15 (DELETE) (the watchlist).
 
@@ -97,7 +96,7 @@ GET ...transactions?pageSize=999&status=bogus
 \epdoc{E8: POST \texttt{/api/addresses/\{address\}/what-if}}
 {\footnotesize\setlength{\tabcolsep}{3pt}
 \begin{tabularx}{\textwidth}{@{}>{\bfseries}l Y@{}}
-Parameters & Path: \texttt{address}. Body (\texttt{application/json}), all fields required, unknown fields refused: \texttt{amountBtc} (number or decimal string, 0.00000001 to 21,000,000); \texttt{direction} (\texttt{"in"} or \texttt{"out"});
+Parameters & Path: \texttt{address}. Body (\texttt{application/json}), all fields required, unknown fields refused: \texttt{amountBtc} (number or decimal string, 0.00000001 to 21,000,000; the app sends a string); \texttt{direction} (\texttt{"in"} or \texttt{"out"});
 \texttt{time} (ISO~8601 with a zone, at most five years after the address's last transaction). \\
 Response 200 & \texttt{\{scored, flagged, score, method\{id, name, flagAbsZ\}, features[\{id, name, value, usual, z, role\}], comparison[], reasons[\{feature, label, level, valueText, usualText\}],
 explanation, scores\{\}, flags\{\}, ranks\{\}, limitation, notAvailable[], \ldots\}}. \texttt{flagged} is true when \texttt{score} reaches \texttt{flagAbsZ} (5.0). \\
@@ -105,7 +104,7 @@ Other codes & 400 (all bad fields named); 404; 413; 415; 422 (too little history
 \end{tabularx}}
 \begin{lstlisting}
 POST /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/what-if
-{"amountBtc": 0.05, "direction": "out", "time": "2026-10-20T12:00:00Z"}
+{"amountBtc": "0.05", "direction": "out", "time": "2026-10-20T12:00:00Z"}
 200 {"scored": true, "flagged": true, "score": 5.9755,
      "method": {"id": "baseline", "name": "Baseline", "flagAbsZ": 5.0, ...},
      "features": [{"id": "F1", "name": "Size", "value": 0.05, "usual": 0.000525, "z": 5.880, "role": "flag"}, ...],
@@ -136,4 +135,4 @@ DELETE /api/watchlist/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz        204 (no body)
 (again) 404 {"status": "not_found", "message": "This address is not on the watchlist.", "hint": "...", "requestId": "c132..."}
 \end{lstlisting}
 The examples are real output from the running service; ``...'' marks shortened values.
-\textbf{Testing.} \TESTSBACKEND{} pytest tests run with warnings as errors and cover every endpoint and status code. Teammates also ran 14 documented manual tests (8 on the API, 6 through the front end); all passed (Appendix~\ref{app:testing}).
+\textbf{Testing.} \TESTSBACKEND{} pytest tests (pytest-dev n.d.) run with warnings as errors and cover every endpoint and status code. Teammates also ran 14 documented manual tests (8 on the API, 6 through the front end); all passed (Appendix~\ref{app:testing}).

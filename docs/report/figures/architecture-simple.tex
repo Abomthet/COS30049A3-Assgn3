@@ -1,0 +1,86 @@
+% Simplified architecture figure for report section 2. Compiles on its own: pdflatex architecture-simple.tex
+% (one cropped page; same technique as docs/report-material/figures/architecture.tex). Drawn at 16.6 cm wide, text 9 pt.
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\definecolor{ink}{HTML}{1F2933}
+\definecolor{accent}{HTML}{1D4ED8}
+\definecolor{accentsoft}{HTML}{E8EEFC}
+\definecolor{teal}{HTML}{0F766E}
+\definecolor{tealsoft}{HTML}{E6F4F2}
+\definecolor{violet}{HTML}{6D28D9}
+\definecolor{violetsoft}{HTML}{F1EBFD}
+\definecolor{grey}{HTML}{6B7280}
+\definecolor{greysoft}{HTML}{F3F4F6}
+\definecolor{warn}{HTML}{B45309}
+\pagestyle{empty}
+\newsavebox{\figbox}
+\newlength{\figborder}\setlength{\figborder}{2pt}
+\begin{document}
+\begin{lrbox}{\figbox}%
+\frenchspacing
+\begin{tikzpicture}[x=1cm, y=1cm, font=\small, text=ink,
+  box/.style={draw=ink, rounded corners=2pt, align=center, inner sep=2pt, line width=0.5pt},
+  fe/.style={box, fill=accentsoft}, be/.style={box, fill=tealsoft}, ml/.style={box, fill=violetsoft},
+  st/.style={box, fill=greysoft}, opt/.style={box, fill=white, dashed},
+  grp/.style={rounded corners=4pt, line width=0.7pt},
+  arr/.style={-{Stealth[length=2mm]}, thick, draw=ink},
+  darr/.style={arr, dashed},
+  err/.style={arr, draw=warn},
+  lab/.style={font=\footnotesize, inner sep=1pt, anchor=west}]
+  % frames
+  \draw[grp, draw=accent] (0,0) rectangle (16.6,-2.4);
+  \node[anchor=north west, text=accent, inner sep=3pt] at (0,0) {\textbf{Browser tier} (React and TypeScript)};
+  \draw[grp, draw=teal] (0,-4.2) rectangle (16.6,-7.2);
+  \node[anchor=north west, text=teal, inner sep=3pt] at (0,-4.2) {\textbf{Service tier} (FastAPI)};
+  \draw[grp, draw=violet] (0,-7.7) rectangle (8.5,-9.7);
+  \node[anchor=north west, text=violet, inner sep=3pt] at (0,-7.7) {\textbf{Model tier}: Assignment 2, unchanged};
+  % browser tier
+  \node[fe, minimum width=4.2cm, minimum height=1.25cm] (client) at (2.3,-1.5) {\textbf{API client}\\Axios; one \textit{ApiError}};
+  \node[fe, minimum width=4.2cm, minimum height=1.25cm] (hooks) at (8.3,-1.5) {\textbf{Hooks}\\request, status, settings};
+  \node[fe, minimum width=4.5cm, minimum height=1.25cm] (views) at (14.15,-1.5) {\textbf{Views and charts}\\eight screens, six charts};
+  \draw[arr] (hooks.west) -- (client.east);
+  \draw[arr] (views.west) -- (hooks.east);
+  % proxy and settings
+  \node[st, fill=white, minimum width=6.8cm, minimum height=0.95cm] (proxy) at (3.4,-3.3) {\textbf{Vite dev server}: forwards \texttt{/api}\\to the service, so one origin};
+  \node[st, minimum width=7.0cm, minimum height=0.95cm] (settings) at (12.8,-3.3) {\textbf{settings.json}, shared by both tiers:\\limits, flag threshold, wording};
+  \draw[arr] (0.6,-2.4) -- (0.6,-2.85);
+  \draw[arr] (3.4,-2.85) -- (3.4,-2.4);
+  \node[lab] at (0.68,-2.62) {JSON requests};
+  \node[lab] at (3.48,-2.62) {responses or \textit{ApiError}};
+  % settings arrows
+  \draw[arr] (settings.north) ++(1.5,0) -- ++(0,0.5);
+  \draw[arr] (settings.south) ++(1.5,0) -- ++(0,-0.5);
+  % service tier
+  \node[be, minimum width=3.55cm, minimum height=1.9cm] (mw) at (1.93,-5.9) {\textbf{Middleware}\\request ID, CORS,\\body limit, GZip,\\ETag};
+  \node[be, minimum width=2.9cm, minimum height=1.9cm] (rt) at (5.55,-5.9) {\textbf{Routers}\\20 endpoints, one\\service call each};
+  \node[be, text width=4.6cm, minimum height=1.9cm] (sv) at (10.0,-5.9) {\textbf{Services}\\scoring cache (one result\\per method and address),\\what-if, exports,\\watchlist, Assistant};
+  \node[be, text width=2.6cm, minimum height=1.9cm, draw=warn] (er) at (14.95,-5.9) {\textbf{One error module}\\every failure becomes one JSON error body};
+  \draw[arr] (mw.east) -- (rt.west);
+  \draw[arr] (rt.east) -- (sv.west);
+  \draw[err] (sv.east) -- (er.west);
+  \draw[arr] (0.6,-3.75) -- (0.6,-4.95);
+  \draw[arr] (3.4,-4.95) -- (3.4,-3.75);
+  % model tier
+  \node[ml, minimum width=8.1cm, minimum height=1.1cm] (pred) at (4.25,-8.95) {\textbf{Predictor} with nine saved models and the snapshot data\\hash-checked and read-only};
+  \draw[arr] (8.0,-6.85) -- (8.0,-8.35);
+  \node[lab] at (8.08,-7.55) {calls};
+  % extras
+  \node[st, minimum width=2.1cm, minimum height=1.1cm] (db) at (9.8,-8.95) {\textbf{SQLite}\\watchlist};
+  \node[opt, minimum width=2.7cm, minimum height=1.1cm] (esp) at (12.45,-8.95) {\textbf{Esplora API}\\live lookup,\\off by default};
+  \node[opt, minimum width=2.15cm, minimum height=1.1cm] (wts) at (15.4,-8.95) {\textbf{Assistant}\\weights\\(optional)};
+  \draw[arr] (9.8,-7.2) -- (db.north);
+  \draw[darr] (esp.north) -- (12.45,-7.2);
+  \draw[darr] (wts.north) -- (15.4,-7.2);
+\end{tikzpicture}%
+\end{lrbox}
+\pdfpagewidth=\dimexpr\wd\figbox+2\figborder\relax
+\pdfpageheight=\dimexpr\ht\figbox+\dp\figbox+2\figborder\relax
+\pdfhorigin=\figborder \pdfvorigin=\figborder
+\hoffset=0pt \voffset=0pt
+\shipout\vbox{\box\figbox}
+\end{document}

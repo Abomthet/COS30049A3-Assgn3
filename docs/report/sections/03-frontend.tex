@@ -4,78 +4,84 @@ The front end is a single-page React application in TypeScript with eight views:
 overview, with Overview, Transactions and What-if tabs; V3 one day's transactions beside the open transaction; V4 the
 what-if lab; V5 models and limits; V6 the watchlist; V7 about and help; and V8, the optional live-lookup dialog. A hash router gives every screen and state
 its own URL, so the back button works, links can be
-shared and no server-side routing is needed. Views are built from hooks: \code{useRequest} (loading),
-\code{useDebouncedValue} (typing), \code{useServiceStatus} (health) and \code{useSettings} (limits and wording). The
-watchlist and the chart library load lazily, which keeps the first screen's JavaScript to 150.9~kB gzip in the build of 6 December, just over our 150~kB budget since the chart restyle of 1 December.
+shared and no server-side routing is needed. Views are built from small hooks for loading, debounced typing, service health and the shared settings. The
+chart library and the watchlist load only when first needed, so the first screen needs about 151~kB of compressed JavaScript.
 
 \subsection{Sending data to the back end and retrieving predictions}
-Every request goes through one Axios instance (Axios n.d.) made in \code{src/api/http.ts}. It fixes the base address
+Every request goes through one Axios instance (Axios n.d.) made in one small module. It fixes the base address
 (empty, so the page's own origin) and a 10~s time limit read from the shared settings file. A response interceptor turns
 every failure, whether a timeout, a cancellation, no answer or the service's own error body, into one \code{ApiError}, so
 views switch on \code{error.body.status} and never see an Axios error. Every call takes an \code{AbortSignal} (Mozilla
 n.d.); \code{useRequest} aborts the request when its view closes or its key changes, so a stale answer cannot replace a
-newer one. One typed function per endpoint sits in \code{src/api/endpoints.ts}:
+newer one. One typed function per endpoint wraps it:
 \begin{lstlisting}[language={}]
 const post = <T>(url: string, body: unknown, opts?: RequestOptions) =>
   client.post<T>(url, body, { signal: opts?.signal }).then((r) => r.data);
 // the what-if call; the amount is a decimal string such as "0.05"
 whatIf: (address, body, opts) => post(`/api/addresses/${enc(address)}/what-if`, body, opts),
-// http.ts: every failure leaves as an ApiError
-client.interceptors.response.use(undefined, (error: unknown) => { throw toApiError(error); });
 \end{lstlisting}
-Response types come from the service's own contract: \code{npm run types} generates \code{generated.ts} from
-\code{backend/openapi.json} (openapi-typescript), a test fails if that file is stale, and a compile-time check confirms
-the hand-written \code{types.ts} used by the screens agrees with it. An API change therefore breaks the build, not a
-screen.
+Response types are generated from the service's own OpenAPI file, and a test fails if they are stale, so an API change
+breaks the build, not a screen.
 
 \subsection{Forms and validation}
-\textbf{Address.} The lookup box checks format and checksum in the browser before anything is sent: Base58Check for
+\textbf{Address.} The lookup box checks format and checksum in the browser before anything is sent: Base58Check (Bitcoin Wiki n.d.) for
 addresses starting 1 or 3, Bech32 or Bech32m for \code{bc1} (BIP~173 and BIP~350; Wuille and Maxwell 2017; Wuille 2020).
 A test-network or Ethereum address is named as such. The service repeats the check and adds a 100-character limit; both
-tiers run the same 53 addresses in \code{shared/address\_vectors.json}, so they accept and reject the same inputs.
+tiers run the same 53 test addresses, so they accept and reject the same inputs.
+
 \textbf{What-if.} The form takes an amount, a direction (Sent or Received) and a UTC date and time. The amount is parsed
 as a digit string with \code{BigInt}, never a float, and sent as a decimal string, so ``0.1'' never becomes
 0.1000000000000000055. The rules and messages match the server's: more than zero, at most 8 decimal places and
 21,000,000~BTC, a time after the address's first transaction and within five years of its last. Messages appear beside
-the field. Edits are debounced by 250~ms; the older request is cancelled and the previous result stays, dimmed and
-marked ``updating''. \textbf{Filters.} V2's transactions tab has status and direction chips, a date range limited to the
+the field (Figure~\ref{fig:screens-c}); Figure~\ref{fig:screens-b} shows the form with a flagged result. Edits are debounced by 250~ms; the older request is cancelled and the previous result stays, dimmed and
+marked ``updating''.
+
+\textbf{Filters.} V2's transactions tab has status and direction chips, a date range limited to the
 address's active period, a sort menu and ``Reset filters''. The filters live in the address bar, so equal filters give
 equal links, and the chart and table read the same state.
 
 \begin{figure}[t]
 \centering
-\begin{subfigure}[t]{0.4\textwidth}
-\centering\includegraphics[width=\linewidth]{05-timeline.png}
-\caption{V2 overview with G1.}
-\end{subfigure}\hspace{0.04\textwidth}
-\begin{subfigure}[t]{0.4\textwidth}
-\centering\includegraphics[width=\linewidth,viewport=0 2241 1280 4171,clip]{30-what-if-flagged.png}
-\caption{V4 what-if: 0.05~BTC sent is flagged.}
+\begin{subfigure}[t]{0.52\textwidth}
+\centering\includegraphics[width=\linewidth]{fig-g1-overview.png}
+\caption{V2 overview: G1, transactions per day.}\label{fig:screens-a}
+\end{subfigure}\hfill
+\begin{minipage}[t]{0.46\textwidth}
+\begin{subfigure}[t]{\linewidth}
+\centering\includegraphics[width=\linewidth]{fig-whatif-form.png}
+\caption{V4 what-if form: 0.05~BTC sent is flagged.}\label{fig:screens-b}
+\end{subfigure}\\[4pt]
+\begin{subfigure}[t]{\linewidth}
+\centering\includegraphics[width=\linewidth]{fig-whatif-invalid.png}
+\caption{Validation: a ninth decimal place is refused.}\label{fig:screens-c}
 \end{subfigure}
-\caption{Two screens at 1280~px wide; (b) is cropped to its upper part.}
+\end{minipage}
+\caption{Cropped screens at 1280~px wide. Source: the team's own screenshots.}
 \label{fig:screens}
 \end{figure}
 
 \subsection{Data visualisation}
 We chose Plotly.js over D3 and Chart.js (the brief allows all three) because zoom, pan, hover, legend toggling and PNG
-export are built in (Plotly n.d.), and one library keeps the six charts consistent (Figure~\ref{fig:screens} shows G1 and G5). Each answers one question.
+export are built in (Plotly n.d.), and one library keeps the six charts consistent (Figure~\ref{fig:screens-a} shows G1). Each answers one question.
 \textbf{G1} (V2): which days were busy and which held something unusual; unusual days are orange with a triangle, and a
 click opens the day. \textbf{G2} (Transactions): amount against time on a log scale; orange triangles are unusual, blue
 circles not, grey diamonds not scored; filled marks are received and outlined marks sent; dragging the time axis sets the
-date filter. \textbf{G3} (V3, V4): how far each of a transaction's four measures is from the address's usual, against
-the flag line. \textbf{G4}: the transaction's rank under each model. \textbf{G5} (V4): the score as the amount changes,
+date filter. \textbf{G3} (V3, V4): how far each of a transaction's four measures is from the address's typical value, against
+the flag line (the score threshold, 5.0). \textbf{G4}: the transaction's rank under each model. \textbf{G5} (V4): the score as the amount changes,
 with flagged amounts shaded, using the server's flags so the browser applies no rule of its own. \textbf{G6} (V5): how
-often each model catches planted test patterns, labelled as tested on simulated transactions, not real activity.
+often each model catches planted patterns (synthetic unusual transactions inserted into real histories to measure recall), labelled as tested on simulated transactions, not real activity.
 
 One wrapper gives all six the light and dark themes, resizing, keyboard control (arrow keys move the tooltip, read out
-by a live region) and a ``View as table'' button, so screen readers get the same numbers. Colour never carries meaning
-alone. ``Download PNG'' draws a 1200$\times$675 copy with title and caption. Plotly loads on demand as a separate chunk
-(1,446~kB raw, 470~kB gzip), and a failed load falls back to the table.
+by a live region) and a ``View as table'' button, so screen readers get the same numbers. Colour never carries meaning alone. ``Download PNG'' draws a 1200$\times$675 copy with title and caption. A failed chart load falls back to the table.
 
 \subsection{Exports, responsiveness and states}
 \textbf{Exports.} The transactions tab downloads CSV or JSON of the filtered view, built by the service from the same
-cached rows the table shows; every CSV row carries the limitation line. \textbf{Responsive layout.} We test at 390, 820
-and 1280~px. Tables become cards below 720~px (560~px for chart tables), so nothing scrolls sideways. \textbf{States.} One error panel draws every failure:
+cached rows the table shows; every CSV row carries the limitation line.
+
+\textbf{Responsive layout.} We test at 390, 820
+and 1280~px. Tables become cards below 720~px (560~px for chart tables), so nothing scrolls sideways.
+
+\textbf{States.} One error panel draws every failure:
 loading, slow request, 10~s timeout, busy service (a countdown from \code{Retry-After}), no connection, unsupported
 address and not enough history. While the model loads the header says ``Starting up'', and pages that failed reload by
 themselves when the service answers. An offline banner covers a lost connection, and a crash in one view leaves the
