@@ -6,14 +6,14 @@ how blockchain activity looks, and compliance or blockchain analysts deciding wh
 The \emph{Bitcoin Address Activity Explorer} lets a user pick an address, see its activity day by day, and see which
 transactions are unusual \emph{for that address}; a ``what-if'' tool shows whether a transaction of a chosen amount,
 direction and time would be flagged. It builds on Assignment~1, which designed the screens and the API and produced the
-React prototype (Bui et al.\ 2026a), and on Assignment~2, which collected a snapshot of 28 addresses and 7,966 transactions (22 October
-2026) and built nine scoring methods around one frozen \code{Predictor} (Bui et al.\ 2026b). Assignment~3 adds a FastAPI service and
-connects the prototype to it, without retraining anything.
+React prototype (Bui et al.\ 2026a), and on Assignment~2 (A2), which collected a snapshot of 28 addresses and 7,966 transactions (22 October
+2026) and built nine scoring methods behind one frozen \code{Predictor}, the Python class that loads the saved models and scores a
+transaction (Bui et al.\ 2026b). Assignment~3 adds a FastAPI service and connects the prototype to it, without retraining anything.
+It fits the brief's focus area \emph{Cybersecurity Threat Detection in Banking}: it applies machine learning to financial transactions so that
+an analyst can see which ones need a closer look, using Bitcoin's public ledger instead of bank data.
 
 The claim is deliberately narrow. Anomaly detection finds patterns that do not conform to expected behaviour, and such
 patterns arise for many reasons, so a person must interpret them (Chandola, Banerjee and Kumar 2009). Every flag and
 every export row therefore carries one line: \limitation{}
 
-Section~\ref{sec:architecture} describes the architecture and the reasons for each technology,
-Section~\ref{sec:frontend} the front end, Section~\ref{sec:backend} the back end and its API,
-Section~\ref{sec:ai-integration} the model integration, and Section~\ref{sec:conclusion} concludes. Appendix~\ref{app:ai} acknowledges our use of generative AI.
+Sections~\ref{sec:architecture} to~\ref{sec:ai-integration} describe the architecture, front end, back end with its API, and model integration; Section~\ref{sec:conclusion} concludes. Appendix~\ref{app:ai} acknowledges our use of generative AI.

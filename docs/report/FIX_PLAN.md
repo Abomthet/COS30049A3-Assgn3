@@ -19,7 +19,7 @@ the pasted Appendices G/H. Items checked against the code on 6 Dec are marked �
 | U7 | Submission files | Naming deductions; ZIP must match | File name pattern; README in the ZIP shows the same test counts (815 / 833) |
 
 ## Claude can fix (in order)
-### Phase 1 — two Sonnet agents in parallel (~30 min)
+### Phase 1 — two Sonnet agents in parallel (~30 min) — ✅ done 6 Dec (with Phase 2)
 **Agent A — body text and references (sections 01–06, 90-references); body must stay ≤ 8 pages**
 1. ✔ Threshold contradiction: the browser does *not* bundle the threshold (`frontend/src/lib/settings.ts`); §2.4 must say
    the bundled copy holds limits and wording only, threshold always from the API (E2).

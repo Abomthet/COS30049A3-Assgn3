@@ -1,4 +1,5 @@
 \providecommand{\TESTSBACKEND}{[n]}\providecommand{\TESTSFRONTEND}{[n]}
+\lstset{breakatwhitespace=true}
 
 \newcommand{\apep}[3]{\par\medskip\noindent\textbf{#1: #2}\ \path{#3}\par\nopagebreak\vspace{2pt}}
 \newenvironment{apspec}{\footnotesize\setlength{\tabcolsep}{3pt}\tabularx{\textwidth}{@{}>{\bfseries}l Y@{}}}{\endtabularx\par}
@@ -49,6 +50,62 @@ E20 & DELETE & \path{/api/addresses/{address}} & Forgets a fetched address & 204
 parameter \code{method} chooses which of the nine methods decides the flags and scores; its values are \code{baseline} (the default),
 \code{isolation\_forest}, \code{lof}, \code{kmeans}, \code{dbscan}, \code{regression}, \code{regression\_interval}, \code{fusion} and
 \code{txgpt\_method}. A POST or PUT body must be JSON (415 otherwise), at most 10~kB (413 otherwise), and may not contain unknown fields.
+
+\begin{longtable}{@{}l L{4.1cm} L{9.4cm}@{}}
+\caption{Allowed values of the fields that take one of a fixed list (text, unless stated).}\label{tab:enums}\\
+\toprule \textbf{Field} & \textbf{Where} & \textbf{Allowed values}\\ \midrule
+\endfirsthead
+\toprule \textbf{Field} & \textbf{Where} & \textbf{Allowed values}\\ \midrule
+\endhead
+\bottomrule
+\endfoot
+\code{method} & query of E3 to E7, E10; \code{method} in E7 and E10 bodies & \code{baseline} (default), \code{isolation\_forest}, \code{lof}, \code{kmeans}, \code{dbscan}, \code{regression}, \code{regression\_interval}, \code{fusion}, \code{txgpt\_method}\\
+\code{direction} & what-if body (E8, E9, E12) & \code{in} (received) or \code{out} (sent)\\
+\code{direction} & transaction rows, the E6 and E10 filter & \code{in}, \code{out}, or \code{none} (the transaction received as much as it sent)\\
+\code{status} & E6 and E10 filter & \code{flagged}, \code{not-flagged}, \code{not-scored}\\
+\code{sort} & E6 and E10 & \code{time} (default), \code{-time}, \code{amount}, \code{-amount}, \code{score}, \code{-score}; a leading minus reverses\\
+\code{format} & E10 query & \code{csv} (default) or \code{json}\\
+\code{history} & address summaries (E3, E4), timeline (E5) & \code{sufficient} or \code{insufficient}\\
+\code{kind} & address summaries & \code{p2pkh}, \code{p2sh}, \code{p2wpkh}, \code{p2wsh}, \code{p2tr}, \code{segwit}\\
+\code{source} & address summaries & \code{snapshot} or \code{live}\\
+\code{source} & E12 response and \code{attempts[]} & \code{text150m} (the Assistant) or \code{template}\\
+\code{role} & \code{features[]} in E7 and E8 & \code{flag} (past the flag line), \code{contributing}, \code{within-usual}, \code{no-comparison}\\
+\code{level} & \code{reasons[]} in E7 and E8 & \code{flag}, \code{contributing}, \code{largest}\\
+\code{family} & \code{methods[]} in E11 & \code{statistics}, \code{outlier detection}, \code{clustering}, \code{regression}, \code{combination}, \code{language model}\\
+\code{assistant} & E1 response & \code{ready}, \code{loading}, \code{not\_installed}, \code{off}\\
+\code{status} & live lookup (E16 to E19, E18 events) & \code{queued}, \code{fetching}, \code{scoring}, \code{done}, \code{failed}, \code{cancelled}\\
+\end{longtable}
+
+\noindent\textbf{Validation messages.} Each entry of \code{fields[]} in a 400 body carries a message in plain words. These were returned by the running service on 6 December 2026 (a 400 names every field at fault in one reply, so the examples are grouped):
+\begin{lstlisting}
+GET /api/addresses/1Bbcsfxj.../transactions
+    ?status=bogus&direction=x&sort=y&method=zz&from=2020-13-01&pageSize=999
+400 {"status": "invalid", "message": "Six values need correcting.",
+     "hint": "Correct the values named below and send the request again.",
+     "fields": [
+      {"name": "status", "message": "Must be \"flagged\", \"not-flagged\" or \"not-scored\"."},
+      {"name": "direction", "message": "Must be \"in\", \"out\" or \"none\"."},
+      {"name": "sort", "message": "Must be \"time\", \"-time\", \"amount\", \"-amount\", \"score\" or \"-score\"."},
+      {"name": "method", "message": "Must be \"baseline\", \"isolation_forest\", \"lof\", \"kmeans\", \"dbscan\", \"regression\",
+                                    \"regression_interval\", \"fusion\" or \"txgpt_method\"."},
+      {"name": "from", "message": "Enter a date like 2026-10-20."},
+      {"name": "pageSize", "message": "Must be at most 200."}], "requestId": "98bbcfe28a90"}
+POST /api/addresses/1Bbcsfxj.../what-if   {"amountBtc": -1, "direction": "up", "time": "nope"}
+400 {"status": "invalid", "message": "Three values need correcting.", ...,
+     "fields": [{"name": "amountBtc", "message": "Enter more than 0 BTC."},
+                {"name": "direction", "message": "Pick Sent or Received."},
+                {"name": "time", "message": "Enter a valid date and time."}], ...}
+POST /api/addresses/1Bbcsfxj.../what-if   {"amountBtc": "0.123456789", "direction": "in", "time": "2026-10-20T12:00:00Z"}
+400 {"status": "invalid", "message": "One value needs correcting.", ...,
+     "fields": [{"name": "amountBtc", "message": "Use at most 8 decimal places."}], ...}
+POST /api/addresses/1Bbcsfxj.../what-if   {"amountBtc": 0, "direction": "in", "time": "2040-10-20T12:00:00Z"}
+400 {"status": "invalid", "message": "Two values need correcting.", ...,
+     "fields": [{"name": "amountBtc", "message": "Enter more than 0 BTC."},
+                {"name": "time", "message": "Pick a time within 5 years of its last transaction."}], ...}
+PUT /api/watchlist/1Bbcsfxj...   {"label": 5, "note": "x", "extra": 1}
+400 {"status": "invalid", "message": "Two values need correcting.", ...,
+     "fields": [{"name": "label", "message": "Must be text."}, {"name": "extra", "message": "Not a known field."}], ...}
+\end{lstlisting}
 
 \apep{E1}{GET}{/api/health}
 \begin{apspec}
@@ -170,16 +227,14 @@ Other codes & 304; 400; 404; 503. \\
 \end{apspec}
 \begin{lstlisting}
 GET /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/export?status=flagged
-200 text/csv; filename="1Bbcsfxj-2026-10-22.csv"
-address,txid,time_utc,direction,received_btc,sent_btc,net_btc,scored,flagged,deciding_method,score,size_btc,size_usual_btc,
-size_z,burst_count,...,relative_size_z,main_reason,flagged_by,source_url,snapshot_date,limitation
-1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz,c91d9fbb...3140,2024-07-11T03:32:50Z,in,0.00111260,0.00000000,0.00111260,true,true,baseline,
-5.607056,0.0011126,0.00291708,-2.853519,1,1,0,...,-5.607056,Small for a received amount,baseline,https://blockstream.info/tx/c91d...,
-2026-10-22,"Flagged as unusual for this address, not proof of wrongdoing."
-GET /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/export?status=flagged&format=json
-200 {"address": "1Bbcsfxj...", "snapshotDate": "2026-10-22", "method": "baseline", "limitation": "Flagged as unusual ...",
-     "count": 3, "transactions": [{"txid": "c91d9fbb...3140", "time": "2024-07-11T03:32:50Z", "direction": "in",
-     "receivedSats": 111260, "sentSats": 0, "netSats": 111260, "scored": true, "flagged": true, "score": 5.607, ...}, ...]}
+200 text/csv; filename="1Bbcsfxj-2026-10-22.csv"   (the lines are wrapped here for print)
+address,txid,time_utc,direction,received_btc,sent_btc,net_btc,scored,flagged,deciding_method,score,
+size_btc,size_usual_btc,size_z,burst_count,...,relative_size_z,main_reason,flagged_by,source_url,
+snapshot_date,limitation
+1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz,c91d9fbb...3140,2024-07-11T03:32:50Z,in,0.00111260,0.00000000,
+0.00111260,true,true,baseline,5.607056,0.0011126,0.00291708,-2.853519,1,1,0,...,-5.607056,
+Small for a received amount,baseline,https://blockstream.info/tx/c91d...,2026-10-22,
+"Flagged as unusual for this address, not proof of wrongdoing."
 \end{lstlisting}
 
 \apep{E11}{GET}{/api/methods}
@@ -200,7 +255,7 @@ GET /api/methods
 \apep{E12}{POST}{/api/explanations}
 \begin{apspec}
 Parameters & No path or query parameters. Body, unknown fields refused: \texttt{address} (required) and either \texttt{txid} (a snapshot transaction of that address) or \texttt{whatIf} (a hypothetical transaction, with the same \texttt{amountBtc}, \texttt{direction} and \texttt{time} fields as E8). \\
-Response 200 & \texttt{\{txid, flagged, explanation, source, cached, attempts[\{source, failedChecks[]\}], skippedWriters, limitation, seconds\}}. \texttt{source} says what wrote the text (the Assistant model or the fixed template); text that fails the guard checks is replaced by the template. \\
+Response 200 & \texttt{\{txid, flagged, explanation, source, cached, attempts[\{source, failedChecks[]\}], skippedWriters, limitation, seconds\}}. \texttt{source} says what wrote the text: \texttt{text150m} is the Assistant's own language model (about 150 million parameters; the name is the service's label for it), and \texttt{template} is the fixed wording; text that fails the guard checks is replaced by the template. \texttt{cached} is true when the answer came from memory or from the prepared answers. \\
 Other codes & 400; 404; 413; 415; 422 (too little history); 429 (the Assistant is writing another answer; wait \texttt{Retry-After} seconds); 503. \\
 \end{apspec}
 \begin{lstlisting}
@@ -249,12 +304,22 @@ GET /api/live/lookups/abc
 \apep{E18}{GET}{/api/live/lookups/{lookup_id}/events}
 \begin{apspec}
 Parameters & Path: \texttt{lookup\_id}. No query or body. \\
-Response 200 & A stream of server-sent events (\texttt{text/event-stream}) that carries the lookup's progress until it ends; the front end uses it for the progress bar. \\
+Response 200 & A stream of server-sent events (\texttt{text/event-stream}) that carries the lookup's progress until it ends; the front end uses it for the progress bar. Each event has a name (\texttt{status} when the lookup changes state, \texttt{progress} after each page of 25 transactions, then \texttt{done} or \texttt{failed}; a cancelled lookup ends with a \texttt{status} event whose \texttt{status} is \texttt{cancelled}) and one \texttt{data} line holding the same JSON object as E17. A comment line (\texttt{: keep-alive}) follows every 15 seconds of silence, and a client that connects late is sent every event so far. \\
 Other codes & 403 (switched off); 404; 503. \\
 \end{apspec}
 \begin{lstlisting}
 GET /api/live/lookups/abc/events
 403 {"status": "disabled", "message": "Fetching new addresses is turned off. Pick an address from the list.", "requestId": "a6a40025f2fc"}
+\end{lstlisting}
+The shape of one event, written from the service's code and schema (live lookup is off on the test service, so no stream could be captured; the real stream sends the data line without spaces):
+\begin{lstlisting}
+GET /api/live/lookups/3f9a1c0b7d2e/events
+200 text/event-stream
+event: progress
+data: {"id": "3f9a1c0b7d2e", "address": "1BoatSLRHtKNngkdXEeobR76b53LETtpyT", "status": "fetching",
+       "progress": {"pages": 2, "transactions": 50, "cap": 500, "total": 1234}, "maxTx": 500,
+       "startedAt": "2026-12-06T04:00:00Z", "finishedAt": null, "error": null, "cached": false,
+       "links": {"status": "/api/live/lookups/3f9a1c0b7d2e", "events": "/api/live/lookups/3f9a1c0b7d2e/events"}}
 \end{lstlisting}
 
 \apep{E19}{DELETE}{/api/live/lookups/{lookup_id}}
@@ -328,7 +393,7 @@ Figure~\ref{fig:architecture-detailed} is the detailed version of the architectu
 layer and component of the two tiers. Figure~\ref{fig:whatifflow} follows one what-if request through them, from the form to the verdict.
 \input{sections/fig-architecture-detailed}
 
-\begin{figure}[H]
+\begin{figure}[p]
 \centering
 \includegraphics[width=0.9\textwidth]{whatif-flow.pdf}
 \caption{A what-if request from the form to the verdict. Source: the team's own diagram.}\label{fig:whatifflow}
@@ -342,7 +407,11 @@ can score new input, and returns each verdict with the flag threshold of 5.0 fro
 \section{Changes made for web deployment}\label{app:mods}
 Assignment~2's runtime is copied unchanged and protected by hashes (a file of fingerprints kept with the back end). Every change made
 for the web is made in the web layer only and is listed, with the test that covers it, in the project's modifications log; the
-table gives each change in short form. Mod-10 was planned and not built.
+table gives each change in short form. Mod-10 is missing from the table because it was planned and not built: it was a start-up check
+that the library versions match the pinned ones and that every model file matches its saved fingerprint, stopping with one clear
+message. The fingerprint check exists as a command that is run on request (\code{tools/vendor\_a2.py -{}-check}, Appendix~\ref{app:run}) instead of at every start-up.
+The two rows without a number, (config) and (http), are web-layer changes that were not in the numbered plan: the settings block and
+the \code{ETag} and size-limit behaviour.
 
 \begin{longtable}{@{}L{1.5cm} L{7.7cm} L{6.3cm}@{}}
 \caption{Modifications for the web (from the project's modifications log).}\label{tab:allmods}\\
@@ -357,7 +426,7 @@ Mod-1 & The \code{Predictor} loads once, in the background at start-up, and is s
 Mod-2 & A per-address cache of \code{score\_address} results, one entry per (method, address), warmed in the background. & Repeat views answer from memory (E5 1.5~ms warm against 57 to 102~ms cold).\\
 Mod-3 & One scored result (up to 2~MB) is cut into the timeline (E5), a page of rows (E6) and one transaction (E7). & A view needs a few kB, not the whole result.\\
 Mod-4 & An address with too little history gets an unscored timeline and rows; an unscorable transaction answers 422 with its facts. & The screen should still list those transactions.\\
-Mod-5 & A batched feature build scores many what-if amounts in one call (E9); E8 stays \code{score\_what\_if}. & A curve of 41 amounts would take about 12~s one by one, and takes about 0.2~s batched.\\
+Mod-5 & A batched feature build scores many what-if amounts in one call (E9); E8 stays \code{score\_what\_if}. & A curve of 41 amounts would take an estimated 11~s one by one, and takes about 0.2~s batched.\\
 Mod-6 & A what-if that cannot be scored answers 422 with the history counts and the first day that could be scored; a time too far ahead answers 400. & Assignment~1's meaning of 422; the form can name a date that works.\\
 Mod-7 & \code{method=} gives a request a \code{Predictor} that shares the loaded tables and differs in the deciding method. & The user chooses which method decides.\\
 (http) & \code{ETag} with 304 on snapshot GETs; a body over the size limit answers 413. & A repeat request costs a 304; large bodies are refused before parsing.\\
@@ -400,7 +469,7 @@ npm run e2e                              # browser tests (Chromium, Firefox, Web
 \section{Testing summary}\label{app:testing}
 \textbf{Automated tests.} The back end has \TESTSBACKEND{} pytest tests (pytest-dev n.d.), which run with warnings as errors. The front end has
 \TESTSFRONTEND{} Vitest tests (Vitest n.d.). Playwright browser tests (Microsoft n.d.a) of six user journeys, run in Chromium, Firefox and WebKit at 390, 820
-and 1280~px wide, last gave 462 passed, 42 skipped by design and 0 failed in the last full run, on 21 November 2026 (the milestone 3 record in the project's test log), before the chart restyle of 1 December. The unit and API suites were re-run on 6 December 2026: \TESTSBACKEND{} back-end and \TESTSFRONTEND{} front-end tests passed.
+and 1280~px wide, last gave 462 passed, 42 skipped by design and 0 failed in the last full run, on 21 November 2026 (the full browser run of 21 November 2026, recorded in the project's test log), before the chart restyle of 1 December. The unit and API suites were re-run on 6 December 2026: \TESTSBACKEND{} back-end and \TESTSFRONTEND{} front-end tests passed.
 
 \textbf{Documented manual tests.} Team members tested the running system by hand and recorded each test with its input,
 expected result, the screenshot or response, and the outcome. All 14 passed. Their records follow unchanged as
@@ -446,11 +515,11 @@ This is the team's own test record for the whole system: six tests that drive th
 debugging, forbids using it to generate content, and requires all use to be acknowledged. On 12 November 2026 our tutor told
 Cao Tri Tran in person that AI use for this project was acceptable.
 
-\textbf{What we used.} Claude Code (Anthropic) was used from 11 November to 6 December 2026, in 60 logged sessions, all run by
+\textbf{What we used.} Claude Code (Anthropic n.d.) was used from 11 November to 6 December 2026, in 60 logged sessions, all run by
 Cao Tri Tran. A lead model (Claude Opus 5.5) planned the work, wrote task descriptions, reviewed each change and ran the
 checks. Smaller models did bounded tasks under that review: Claude Sonnet 5.5 for features and tests, Claude Haiku 5.5 for
 mechanical work, and one Claude Fable 5.2 subagent for the first architecture figures (13 November). One session on 1 December
-used Antigravity (Gemini) for the visual remake of the charts. Each session is a row in the project's AI-use log (in the source code ZIP), with the
+used Antigravity (Google n.d.), with a Gemini model, for the visual remake of the charts. Each session is a row in the project's AI-use log (in the source code ZIP), with the
 date, member, tool and model, purpose, where the output went, and how it was checked.
 
 \textbf{What it produced.} Claude Code generated most of the application's source code, the tests and much of the documentation
@@ -467,3 +536,48 @@ checked each statement against the code and measurement files. The team reviewed
 \textbf{How we checked it.} The test suites ran on a clean copy of each commit before it was pushed, and claims in the AI's
 own reports were checked against the code and test results; several were found wrong and corrected. Milestone gates were run from a
 fresh clone (the project's test log, in the source code ZIP).
+
+\clearpage
+\section{Screens: the six charts}\label{app:screens}
+Section~\ref{sec:frontend} describes the six charts G1 to G6. Each is shown here as the running application draws it, in the light theme at 1280~px
+wide, cut from the screenshots taken on 6 December 2026 for the address \code{1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz}. G3 and G4 are shown for its flagged
+transaction of 11 July 2024; G5 for a 0.05~BTC sent what-if.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.406\textwidth}\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.3pt}\fcolorbox{black!25}{white}{\includegraphics[width=\dimexpr\linewidth-0.6pt\relax]{app-g1.png}}}
+\caption{G1, transactions per day, in V2 (address overview). Orange bars with a triangle are days that hold an unusual transaction.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.569\textwidth}\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.3pt}\fcolorbox{black!25}{white}{\includegraphics[width=\dimexpr\linewidth-0.6pt\relax]{app-g2.png}}}
+\caption{G2, transactions over time, in the Transactions tab of V2. Amount on a log scale; orange triangles are unusual, blue circles are not, grey diamonds are not scored.}
+\end{subfigure}
+\caption{Charts G1 and G2. Source: the team's own screenshots.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.533\textwidth}\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.3pt}\fcolorbox{black!25}{white}{\includegraphics[width=\dimexpr\linewidth-0.6pt\relax]{app-g3.png}}}
+\caption{G3, how far each of four measures is from the address's typical value, in V3 (a transaction's page); the dashed lines are the flag line.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.442\textwidth}\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.3pt}\fcolorbox{black!25}{white}{\includegraphics[width=\dimexpr\linewidth-0.6pt\relax]{app-g4.png}}}
+\caption{G4, where each method ranks the transaction among the address's own transactions, in V3 and V4.}
+\end{subfigure}
+\caption{Charts G3 and G4. Source: the team's own screenshots.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.338\textwidth}\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.3pt}\fcolorbox{black!25}{white}{\includegraphics[width=\dimexpr\linewidth-0.6pt\relax]{app-g5.png}}}
+\caption{G5, how the score changes with the amount, in V4 (what-if); flagged amounts are shaded.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.637\textwidth}\centering
+{\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.3pt}\fcolorbox{black!25}{white}{\includegraphics[width=\dimexpr\linewidth-0.6pt\relax]{app-g6.png}}}
+\caption{G6, how often each method catches planted patterns, in V5 (Models), tested on simulated transactions, not real activity.}
+\end{subfigure}
+\caption{Charts G5 and G6. Source: the team's own screenshots.}
+\end{figure}

@@ -47,7 +47,7 @@
   \draw[arr] (views.west) -- (hooks.east);
   % proxy and settings
   \node[st, fill=white, minimum width=6.8cm, minimum height=0.95cm] (proxy) at (3.4,-3.3) {\textbf{Vite dev server}: forwards \texttt{/api}\\to the service, so one origin};
-  \node[st, minimum width=7.0cm, minimum height=0.95cm] (settings) at (12.8,-3.3) {\textbf{settings.json}, shared by both tiers:\\limits, flag threshold, wording};
+  \node[st, minimum width=7.0cm, minimum height=0.95cm] (settings) at (12.8,-3.3) {\textbf{settings.json}, shared by both tiers:\\limits and wording only};
   \draw[arr] (0.6,-2.4) -- (0.6,-2.85);
   \draw[arr] (3.4,-2.85) -- (3.4,-2.4);
   \node[lab] at (0.68,-2.62) {JSON requests};
@@ -63,8 +63,8 @@
   \draw[arr] (mw.east) -- (rt.west);
   \draw[arr] (rt.east) -- (sv.west);
   \draw[err] (sv.east) -- (er.west);
-  \draw[arr] (0.6,-3.75) -- (0.6,-4.95);
-  \draw[arr] (3.4,-4.95) -- (3.4,-3.75);
+  \draw[arr] (5.0,-3.75) -- (5.0,-4.95);
+  \draw[arr] (6.0,-4.95) -- (6.0,-3.75);
   % model tier
   \node[ml, minimum width=8.1cm, minimum height=1.1cm] (pred) at (4.25,-8.95) {\textbf{Predictor} with nine saved models and the snapshot data\\hash-checked and read-only};
   \draw[arr] (8.0,-6.85) -- (8.0,-8.35);

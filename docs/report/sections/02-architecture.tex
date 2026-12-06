@@ -5,7 +5,7 @@ validates input, asks the service for data, and draws screens and charts. The \t
 application: it checks every request again, calls the model, shapes the answer as JSON and turns every failure into one
 error body. The \textbf{model tier} is Assignment~2's \code{Predictor}, with its nine scoring methods and the snapshot
 tables, copied into the back end unchanged. The browser knows only the JSON contract, and the service calls only the
-\code{Predictor}'s public functions, so each tier can change without touching the others. We number endpoints E1--E20 (Table~\ref{tab:endpoints}), views V1--V8 and charts G1--G6 (Section~\ref{sec:frontend}).
+\code{Predictor}'s public functions, so each tier can change alone. We number endpoints E1--E20 (Table~\ref{tab:endpoints}), views V1--V8 and charts G1--G6 (Section~\ref{sec:frontend}).
 
 \begin{figure}[t]
 \centering
@@ -17,7 +17,7 @@ files and shared settings; dashed parts are optional. Appendix~\ref{app:whatif} 
 
 \subsection{Technology choices}
 Table~\ref{tab:tech} gives each choice and its reason. Two principles run through it: keep the validated model exactly
-as Assignment~2 produced it, and keep the contract between the tiers explicit and checked.
+as Assignment~2 produced it, and keep the contract between the tiers checked.
 
 \begin{table}[b]
 \centering\footnotesize
@@ -38,11 +38,10 @@ FastAPI, Pydantic, Uvicorn (Ram\'irez n.d.; Pydantic n.d.; Encode n.d.) &
 Type hints give request validation and a generated OpenAPI file. Python is also the \code{Predictor}'s language, so the
 model is called in-process, with no second service.\\
 Frozen, vendored Assignment~2 code with SHA-256 hashes &
-Scores equal those in the Assignment~2 report. a check script (\code{vendor\_a2.py -{}-check}) recomputes the hash of each of the 50
+Scores equal those in the Assignment~2 report. A check script (\code{vendor\_a2.py -{}-check}) recomputes the hash of each of the 50
 vendored files, so an accidental edit is caught. Web-only changes live in \code{backend/app/}.\\
 JSON over HTTP, one origin &
-Plain REST with JSON is simple to test and inspect. Vite forwards \code{/api} to Uvicorn (Vite n.d.b), so the browser
-sees one origin.\\
+Plain REST with JSON is simple to test. Vite forwards \code{/api} to Uvicorn (Vite n.d.b), so the browser sees one origin.\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -50,30 +49,29 @@ sees one origin.\\
 \subsection{One request across every layer}
 One what-if, the most demanding request, passes through the tiers as follows.
 \begin{enumerate}
-\item \textbf{Browser.} The form checks the amount as a digit string (never a binary float), the direction and the
-time, and sends nothing while a field is invalid. After 250~ms of quiet, an older request
-is cancelled and a new one is made.
+\item \textbf{Browser.} The form checks the amount, the direction and the
+time, and sends nothing while a field is invalid. After a short pause in typing, an older request
+is cancelled and a new one is made (Section~\ref{sec:frontend}).
 \item \textbf{Transport.} Axios sends a POST to \code{/api/addresses/\{address\}/what-if} with the amount, direction and
 time as JSON; Vite's proxy passes it to Uvicorn.
-\item \textbf{Service.} Five middleware layers run (request ID, cross-origin rules, body-size limit, compression, ETag).
-Pydantic checks types, the service checks ranges, and one 400 names every faulty field.
+\item \textbf{Service.} The middleware runs (Section~\ref{sec:backend}), the request is validated again, and one error names every faulty field.
 \item \textbf{Model.} The service calls Assignment~2's \code{score\_what\_if} on the address's own history and adds the
-reasons, the ranks and the flag line, the score at which a transaction is flagged (5.0, A2's tuned value). The flag line comes from the API, never from the browser.
+reasons, the ranks and the flag line (the score at which a transaction is flagged: 5.0, A2's tuned value). The browser never holds this line; it always comes from the API.
 \item \textbf{Screen.} The interceptor turns any failure into an \code{ApiError}; on success the verdict card, G3 and G4
-redraw. 
+redraw.
 \end{enumerate}
 
 \subsection{Start-up, caching and shared settings}
 \begin{itemize}[nosep,leftmargin=*]
 \item \textbf{Model loading.} The \code{Predictor} loads once, on a worker thread in the application's start-up routine
-(Ram\'irez n.d.), and is shared read-only. Until it is ready the health endpoint answers 503, so the browser can tell
-``starting'' from ``down''; the cache is then filled in the background.
-\item \textbf{Caching.} Scoring an address is costly and its result large, so the service keeps one result per (method,
-address) in a least-recently-used cache sized to the snapshot, and cuts timelines, pages and single transactions from it.
+(Ram\'irez n.d.), and is shared read-only. Until it is ready the service answers 503 (Section~\ref{sec:backend}); the cache is then filled in the background.
+\item \textbf{Caching.} Scoring an address is costly and its result large, so the service holds the 28 most recently used (method, address) results in one least-recently-used cache, sized to the
+28 addresses, and cuts timelines, pages and single transactions from it.
 The browser also keeps answers for the session, because the snapshot never changes.
-\item \textbf{Settings.} One file, \code{settings.json}, holds thresholds, limits, the debounce and the wording; the service
-validates and serves it (E2) and the browser bundles a copy, so the tiers cannot disagree on a limit.
+\item \textbf{Settings.} One file, \code{settings.json}, holds limits, the debounce and the wording; the service
+validates and serves it (E2). The browser bundles a copy of the limits and wording so it can check input when the service is down, but never the flag
+threshold, which always comes from E2.
 \item \textbf{Optional parts.} Live lookup of an address from the Esplora API (Blockstream n.d.) is off by default, so the
-core application works offline. The language-model Assistant is separate and optional; without its weights the service
+core application works offline. The language-model Assistant is optional; without its weights the service
 answers with a fixed template.
 \end{itemize}
