@@ -59,7 +59,7 @@ parameter \code{method} chooses which of the nine methods decides the flags and 
 \endhead
 \bottomrule
 \endfoot
-\code{method} & query of E3 to E7 and E10; \code{method} in E7 and E10 responses & \code{baseline} (default), \code{isolation\_forest}, \code{lof}, \code{kmeans}, \code{dbscan}, \code{regression}, \code{regression\_interval}, \code{fusion}, \code{txgpt\_method}\\
+\code{method} & query of E3, E5 to E7 and E10; \code{method} in E7 and E10 responses & \code{baseline} (default), \code{isolation\_forest}, \code{lof}, \code{kmeans}, \code{dbscan}, \code{regression}, \code{regression\_interval}, \code{fusion}, \code{txgpt\_method}\\
 \code{direction} & what-if body (E8, E9, E12) & \code{in} (received) or \code{out} (sent)\\
 \code{direction} & transaction rows, the E6 and E10 filter & \code{in}, \code{out}, or \code{none} (the transaction received as much as it sent)\\
 \code{status} & E6 and E10 filter & \code{flagged}, \code{not-flagged}, \code{not-scored}\\
@@ -234,7 +234,7 @@ POST /api/addresses/1Bbcsfxj2JRUD5crcdZVHBcViT61vrJ3dz/what-if/curve
                  {"id": "isolation_forest", "name": "Isolation Forest", "threshold": 0.5886,
                   "scores": [0.3987, 0.5565],
                   "flags": [false, false]}, ...],
-     "notAvailable": ["txgpt_method", ...]}
+     "notAvailable": ["txgpt_method"]}
 \end{lstlisting}
 
 \apep{E10}{GET}{/api/addresses/{address}/export}
@@ -387,7 +387,7 @@ and E15 (DELETE, remove an entry; 204, errors 400, 404, 503).
 \section{Error body and status codes}\label{app:errors}
 {\raggedright Every failure, from any endpoint, has the same JSON body. \code{status} is for code,
 \code{message} and (when there is one) \code{hint} are plain words that are safe to show, \code{fields[]} (present for a 400) lists each form field at fault
-(\code{name}, \code{message}) and \code{requestId} matches the server's log line. The 403 bodies and the 404 of E4 in this appendix carry no \code{hint} or \code{fields[]}: a body leaves out a key that has nothing to say. Some statuses add keys:
+(\code{name}, \code{message}) and \code{requestId} matches the server's log line. The 403 bodies and the 404 of E4 in Appendix~A carry no \code{hint} or \code{fields[]}: a body leaves out a key that has nothing to say. Some statuses add keys:
 \code{examples} and \code{canLookupLive} with \code{unsupported}; \code{transaction}, \code{history} and
 \code{firstScoredDate} with \code{insufficient\_history}. A body never contains a stack trace, a file path or an echo of the
 input. Validation faults answer 400, not FastAPI's default 422, so that 422 keeps one meaning: too little history
@@ -426,7 +426,7 @@ in one place.\par}
 
 \section{Detailed architecture and the path of one request}\label{app:whatif}
 Figure~\ref{fig:architecture-detailed} is the detailed version of the architecture diagram in Section~\ref{sec:architecture}: it names every
-layer and component of the two tiers. Figure~\ref{fig:whatifflow} follows one what-if request through them, from the form to the verdict.
+layer and component of the three tiers. Figure~\ref{fig:whatifflow} follows one what-if request through them, from the form to the verdict.
 \input{sections/fig-architecture-detailed}
 
 \begin{figure}[p]
@@ -457,7 +457,7 @@ the \code{ETag} and size-limit behaviour.
 \endhead
 \bottomrule
 \endfoot
-(config) & \code{settings.json} gains a \code{web} block (limits, sizes, time limits); every other key is Assignment~2's. The service reads the whole file and serves the web block at E2; the browser uses only the limits and the wording, never the flag threshold. & The web tier needs numbers of its own, and the front end reads them from E2.\\
+(config) & \code{settings.json} gains a \code{web} block (limits, sizes, time limits); every other key is Assignment~2's. The service reads the whole file and serves the web block at E2; the browser bundles the file but uses only the history rule and the limits, never its threshold, and takes the limitation line from \code{shared/wording.json}.  & The web tier needs numbers of its own, and the front end reads them from E2.\\
 Mod-1 & The \code{Predictor} loads once, in the background at start-up, and is shared read-only; E1 answers 503 until it is loaded. & A request must not pay the load of about a second.\\
 Mod-2 & A per-address cache of \code{score\_address} results, one entry per (method, address), warmed in the background. & Repeat views answer from memory (E5 1.5~ms warm against 57 to 102~ms cold).\\
 Mod-3 & One scored result (up to 2~MB) is cut into the timeline (E5), a page of rows (E6) and one transaction (E7). & A view needs a few kB, not the whole result.\\
@@ -490,7 +490,7 @@ cd backend
 conda env create -f environment.yml && conda activate cos30049-a3
 uvicorn app.main:app --port 8000         # ready in about a second or less
 python -m pytest -q                      # full suite, about 2 minutes ("-m 'not slow'" is quicker)
-python tools/vendor_a2.py --check        # from the repository root: Assignment 2's files are unchanged
+cd ..; python tools/vendor_a2.py --check   # Assignment 2's files are unchanged
 \end{lstlisting}
 Without conda: Python 3.11, then \code{pip install -r requirements.txt} in \code{backend/}. Front end, in a second terminal:
 \begin{lstlisting}[language={}]
@@ -551,7 +551,7 @@ This is the team's own test record for the whole system: six tests that drive th
 debugging, forbids using it to generate content, and requires all use to be acknowledged. On 12 November 2026 our tutor told
 Cao Tri Tran in person that AI use for this project was acceptable.
 
-\textbf{What we used.} Claude Code (Anthropic n.d.) was used from 11 November to 6 December 2026, in 60 logged sessions, all run by
+\textbf{What we used.} Claude Code (Anthropic n.d.) was used from 11 November to 6 December 2026, in 61 logged sessions, all run by
 Cao Tri Tran. A lead model (Claude Opus 5.5) planned the work, wrote task descriptions, reviewed each change and ran the
 checks. Smaller models did bounded tasks under that review: Claude Sonnet 5.5 for features and tests, Claude Haiku 5.5 for
 mechanical work, and one Claude Fable 5.2 subagent for the first architecture figures (13 November). One session on 1 December
@@ -596,7 +596,7 @@ transaction of 11 July 2024; G5 for a 0.05~BTC sent what-if.
 \centering
 \begin{subfigure}[t]{0.533\textwidth}\centering
 {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.3pt}\fcolorbox{black!25}{white}{\includegraphics[width=\dimexpr\linewidth-0.6pt\relax]{app-g3.png}}}
-\caption{G3, how far each of four measures is from the address's typical value, in V3 (a transaction's page); the dashed lines are the flag line.}
+\caption{G3, how far each of four measures is from the address's typical value, in V3 (a day's transactions with the open one) and V4; the dashed lines are the flag line.}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.442\textwidth}\centering
 {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.3pt}\fcolorbox{black!25}{white}{\includegraphics[width=\dimexpr\linewidth-0.6pt\relax]{app-g4.png}}}

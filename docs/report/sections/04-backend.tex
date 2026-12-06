@@ -22,7 +22,7 @@ The models load once and are shared read-only; the service is ready in about a s
 \subsection{RESTful design, validation and error handling}\label{sec:validation}
 Resources are nouns (\path{/addresses/{address}/transactions}, \path{/watchlist/{address}}), and the four methods follow
 RFC~9110 (Fielding, Nottingham and Reschke 2022). GET reads and is cacheable. POST submits data for processing: a what-if, an explanation or an address
-check is computed from the body and not stored. PUT creates or replaces a watchlist entry (201 new, 200 replaced; repeating it changes nothing). DELETE removes one (204).
+check is computed from the body and not stored. PUT creates or replaces a watchlist entry (201 new, 200 replaced; repeating it leaves the label and note as they are). DELETE removes one (204).
 
 \textbf{Validation has three layers.} First, Pydantic checks types, enumerations and the shape of a body; unknown fields are refused.
 Second, service rules check the limits in \texttt{settings.json}, which E2 also serves so the form checks the same numbers: an amount from 0.00000001 to 21,000,000~BTC,
@@ -34,7 +34,7 @@ We use 400 for validation, not FastAPI's default 422, so that 422 keeps one mean
 \textbf{One error module.} Services raise domain exceptions and never see HTTP. \texttt{app/core/errors.py} is the only place that maps them to a status code
 and builds the standard body: \texttt{status}, \texttt{message} and \texttt{requestId}, with \texttt{hint} and \texttt{fields[]} where they help. A body never carries a stack trace, and its \texttt{requestId} matches the server log line.
 
-\textbf{Status codes.} Each status code has one documented meaning: \textbf{400} \texttt{invalid} (a bad value; \texttt{fields[]} names each one), \textbf{404} \texttt{not\_found} or \texttt{unsupported} (an address outside the 28 in the snapshot; the body lists three that work), \textbf{409} \texttt{conflict} (for example a full watchlist), \textbf{413} and \textbf{415} (a body over 10~kB, or not JSON), \textbf{422} \texttt{insufficient\_history} (the body gives the counts), \textbf{429} \texttt{rate\_limited} (one Assistant answer is written at a time), \textbf{503} \texttt{unavailable} (models still loading), and \textbf{403}, \textbf{502} and \textbf{504} for the optional live lookup. Appendix~A gives every code per endpoint.
+\textbf{Status codes.} Each status code is documented: \textbf{400} \texttt{invalid} (a bad value; \texttt{fields[]} names each one), \textbf{404} \texttt{not\_found} or \texttt{unsupported} (an address outside the 28 in the snapshot; the body lists three that work), \textbf{409} \texttt{conflict} (for example a full watchlist), \textbf{413} and \textbf{415} (a body over 10~kB, or not JSON), \textbf{422} \texttt{insufficient\_history} (the body gives the counts), \textbf{429} \texttt{rate\_limited} (the Assistant is writing another answer, or too many live lookups this hour), \textbf{503} \texttt{unavailable} (models still loading), and \textbf{403}, \textbf{502} and \textbf{504} for the optional live lookup. Appendix~A gives every code per endpoint.
 
 \subsection{API endpoint documentation}
 The base URL is \texttt{http://localhost:8000}. Request and response bodies are JSON with camelCase fields, except the CSV export (E10) and the event stream (E18); there is no login.

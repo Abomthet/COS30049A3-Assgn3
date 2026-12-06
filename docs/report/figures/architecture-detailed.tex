@@ -53,7 +53,7 @@
   \node[fe, minimum width=4.60cm, minimum height=1.90cm] (views) at (10.70,-0.95) {{\small \textbf{Views V1--V8} (hash router)}\\ V1 select $\cdot$ V2 overview $\cdot$ V3 day\\ V4 what-if $\cdot$ V5 models\\ V6 watchlist $\cdot$ V7 about $\cdot$ V8 live};
   \node[fe, minimum width=3.80cm, minimum height=1.90cm] (charts) at (15.10,-0.95) {{\small \textbf{Charts G1--G6}}\\ wrapper: \texttt{PlotlyChart.tsx}\\ Plotly fetched on demand\\ (\texttt{plotlyLoader.ts})};
   \node[plain, minimum width=4.30cm, minimum height=1.30cm] (proxy) at (2.40,-3.55) {{\small \textbf{Vite dev server} :5173}\\ proxies \texttt{/api} to 127.0.0.1:8000:\\ one origin: no CORS needed};
-  \node[st, minimum width=9.40cm, minimum height=1.30cm] (settings) at (12.30,-3.55) {{\small \textbf{\texttt{backend/config/settings.json}}: the one settings file}\\ A2's own keys, its wording rule and the \texttt{web} block\\ (what-if limits, \texttt{debounceMs}, page sizes, time limits, body limit)};
+  \node[st, minimum width=9.40cm, minimum height=1.30cm] (settings) at (12.30,-3.55) {{\small \textbf{\texttt{backend/config/settings.json}}: the one settings file}\\ A2's own keys and the \texttt{web} block\\ (what-if limits, \texttt{debounceMs}, page sizes, time limits, body limit)};
   \node[be, minimum width=3.80cm, minimum height=1.05cm] (mw1) at (2.30,-6.03) {\textbf{1 $\cdot$ RequestContext}\\ request ID, one log line};
   \node[be, minimum width=3.80cm, minimum height=1.05cm] (mw2) at (2.30,-7.43) {\textbf{2 $\cdot$ CORS}\\ origins, exposed headers};
   \node[be, minimum width=3.80cm, minimum height=1.05cm] (mw3) at (2.30,-8.83) {\textbf{3 $\cdot$ BodyLimit}\\ body over 10 kB: 413};
@@ -126,7 +126,7 @@
   % ---- labels
   \node[txt, anchor=west, font=\footnotesize] at (1.10,-2.52) {same origin: \texttt{/api/...}};
   \node[txt, anchor=west, font=\footnotesize] at (1.10,-4.55) {HTTP + JSON: GET, POST, PUT, DELETE};
-  \node[txt, anchor=west, font=\footnotesize] at (12.20,-2.52) {\texttt{lib/settings.ts} bundles limits and wording only};
+  \node[txt, anchor=west, font=\footnotesize] at (12.20,-2.52) {\texttt{lib/settings.ts} bundles the file, uses only the history rule and limits};
   \node[txt, anchor=east, font=\footnotesize] at (16.00,-4.55) {\texttt{core/config.py} reads it at start;};
   \node[txt, anchor=east, font=\footnotesize] at (16.00,-4.88) {E2 serves \texttt{web} and the flag threshold};
   \node[txt, font=\footnotesize] at (2.30,-12.50) {\textbf{Middleware}, outermost first;};

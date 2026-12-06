@@ -39,7 +39,7 @@ Type hints give request validation and a generated OpenAPI file. Python is also 
 model is called in-process, with no second service.\\
 Frozen, vendored Assignment~2 code with SHA-256 hashes &
 Scores equal those in the Assignment~2 report. A check script (\code{vendor\_a2.py -{}-check}) recomputes the hash of each of the 50
-vendored files, so an accidental edit is caught. Web-only changes live in \code{backend/app/}.\\
+vendored files, so an accidental edit is caught. Web changes live outside the copied files (\code{backend/app/}, two \code{tools/} scripts, \code{shared/wording.json}).\\
 JSON over HTTP, one origin &
 Plain REST with JSON is simple to test. Vite forwards \code{/api} to Uvicorn (Vite n.d.b), so the browser sees one origin.\\
 \bottomrule
@@ -65,12 +65,11 @@ redraw.
 \begin{itemize}[nosep,leftmargin=*]
 \item \textbf{Model loading.} The \code{Predictor} loads once, on a worker thread at start-up
 (Ram\'irez n.d.) and is shared read-only; until it is ready the service answers 503 (Section~\ref{sec:backend}).
-\item \textbf{Caching.} Scoring an address is costly and its result large, so the service keeps the 28 most recently used (method, address) results in one cache and cuts timelines, pages and single transactions from it.
-The browser also keeps answers for the session, because the snapshot never changes.
+\item \textbf{Caching.} Scoring an address is costly and its result large, so the service keeps the 28 most recently used (method, address) results in one cache and cuts timelines, pages and single transactions from it; the browser keeps answers for the session.
 \item \textbf{Settings.} One file, \code{settings.json}, holds Assignment~2's own keys and a \code{web} block of limits.
-The service reads all of it and serves the web limits at E2 with the flag threshold, which comes from the loaded \code{Predictor}. The browser uses only the
-history rule, the limits and the limitation line, so it can check input when the service is down; the flag threshold always comes from E2.
+The service reads it all and serves the limits at E2 with the tuned threshold from the loaded \code{Predictor}. The browser bundles the file
+but uses only the history rule and the limits, so it can check input while the service is down; never the file's threshold.
 \item \textbf{Optional parts.} Live lookup of an address from the Esplora API (Blockstream n.d.) is off by default, so the
 core application works offline. The language-model Assistant is optional; without its weights the service
-answers with a fixed template.
+answers from 677 prepared answers, otherwise with a fixed template.
 \end{itemize}

@@ -11,8 +11,7 @@ earlier history cannot be scored and the API answers 422. (2)~The methods are un
 ground-truth labels, so a score is a statistical statement, not a finding about the people behind the address
 (Chandola, Banerjee and Kumar 2009); this is why every flag and export row carries the limitation line (Section~\ref{sec:introduction}). (3)~The snapshot is
 fixed (22 October 2026). (4)~The watchlist is one SQLite file (SQLite n.d.) on
-the user's machine, with no accounts. (5)~The optional Assistant needs 610~MB of separate weights; without them every
-explanation is the template text.
+the user's machine, with no accounts. (5)~The optional Assistant needs 610~MB of separate weights; without them, explanations come from 677 prepared answers, otherwise the template.
 
 \textbf{Main challenge.} Assignment~2's models are hash-locked and had to stay unchanged, yet the web interface had to feel responsive. Every web change therefore lives outside Assignment~2's files, and the what-if curve, too slow when scored one call at a time, needed a batched feature build that returns identical scores (Section~\ref{sec:ai-integration}).
 

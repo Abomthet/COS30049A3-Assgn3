@@ -12,7 +12,7 @@ Assignment~2 compared nine methods (statistical, clustering, outlier-detection a
 against 0.682 for fusion, a gap that Assignment~2's paired bootstrap test found not significant, so the team chose the baseline: its reasons map directly to the four features.
 
 \subsection{How the model is integrated}
-Assignment~2's runtime (\texttt{backend/explorer}, \texttt{lm}, \texttt{models}, \texttt{data}) is copied in read-only from its tagged commit by \texttt{tools/vendor\_a2.py}.
+Assignment~2's runtime (\texttt{backend/explorer}, \texttt{lm}, \texttt{models}, \texttt{data}, \texttt{reports}) is copied in read-only from its tagged commit by \texttt{tools/vendor\_a2.py}.
 \texttt{A2\_VENDOR.json} holds the SHA-256 of every file, and \texttt{vendor\_a2.py -{}-check} and a test recompute them, so the service runs the model that was evaluated. Nothing is retrained. Web changes live in \texttt{backend/app/} and in two scripts in \texttt{tools/} (Mod-15, Mod-16); Appendix~\ref{app:mods} lists them.
 
 \textbf{Preprocessing.} A request passes four steps before the model sees it.
