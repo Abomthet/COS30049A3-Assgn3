@@ -157,6 +157,10 @@ export function PlotlyChart({
   const selectHandler = useRef<(event: PlotSelectionEvent | undefined) => void>(() => {});
   /** True while the page itself is redrawing: Plotly reports the new axis range of such a redraw as if the user had zoomed. */
   const redrawing = useRef(false);
+  const alive = useRef(true);
+  const drawSeq = useRef(0);
+  const inFlight = useRef<Promise<void> | null>(null);
+  const purged = useRef(new WeakSet<HTMLElement>());
   const compact = width < COMPACT_BELOW_PX;
   const webglMinPoints = settings.web.charts.webglMinPoints;
 
@@ -187,19 +191,52 @@ export function PlotlyChart({
     };
   }, [attempt, hasChart]);
 
+  // Tear down the plot element only once any in-flight `plotly.react` has settled: purging mid-draw wipes
+  // `_fullLayout` out from under Plotly's async steps, and `react` must never run on an element after `purge`.
+  useEffect(() => {
+    const el = plotRef.current;
+    if (!plotly || !el) return;
+    alive.current = true;
+    const purgeEl = () => {
+      if (purged.current.has(el)) return;
+      purged.current.add(el);
+      plotly.purge(el);
+    };
+    return () => {
+      alive.current = false;
+      drawSeq.current += 1;
+      listening.current = false;
+      const pending = inFlight.current;
+      if (pending) {
+        const after = pending.catch(() => {}).then(() => {
+          if (!alive.current || plotRef.current !== el) purgeEl();
+        });
+        const tracked = after.catch(() => {}).finally(() => {
+          if (inFlight.current === tracked) inFlight.current = null;
+        });
+        inFlight.current = tracked;
+      } else {
+        purgeEl();
+      }
+    };
+  }, [plotly, hasChart]);
+
   // Draw, and redraw in place when the data, theme or size changes. Plotly keeps the zoom (uirevision).
   // A chart that is off screen or hidden is left alone and catches up when it is shown again.
   useEffect(() => {
     const el = plotRef.current;
-    if (!plotly || !el || !inView) return;
-    let current = true;
-    (async () => {
+    if (!plotly || !el || !inView || purged.current.has(el)) return;
+    const id = ++drawSeq.current;
+    const prev = inFlight.current;
+    const run = (async () => {
+      if (prev) await prev.catch(() => {});
+      if (id !== drawSeq.current || !alive.current || purged.current.has(el) || plotRef.current !== el) return;
       try {
         redrawing.current = true;
         const root = await plotly.react(el, drawing.data, drawing.layout, drawing.config).finally(() => {
           redrawing.current = false;
         });
-        if (!current) return;
+        if (id !== drawSeq.current || !alive.current || purged.current.has(el) || plotRef.current !== el) return;
         if (!listening.current) {
           root.on('plotly_click', (event) => clickHandler.current(event));
           root.on('plotly_relayout', (event) => zoomHandler.current(event));
@@ -209,27 +246,23 @@ export function PlotlyChart({
         }
         setPhase('ready');
       } catch {
-        if (current) setPhase('failed');
+        if (id === drawSeq.current && alive.current && !purged.current.has(el) && plotRef.current === el) setPhase('failed');
       }
     })();
+    const tracked = run.finally(() => {
+      if (inFlight.current === tracked) inFlight.current = null;
+    });
+    inFlight.current = tracked;
     return () => {
-      current = false;
+      drawSeq.current += 1;
     };
   }, [plotly, inView, drawing, attempt]);
-
-  useEffect(() => {
-    const el = plotRef.current;
-    return () => {
-      if (plotly && el) plotly.purge(el);
-      listening.current = false;
-    };
-  }, [plotly]);
 
   // The container changed size (already debounced by useElementWidth). Resized even when scrolled off screen: a
   // drawing left at its old width would stick out of a narrowed page.
   useEffect(() => {
     const el = plotRef.current;
-    if (!plotly || !el || phase !== 'ready') return;
+    if (!plotly || !el || phase !== 'ready' || !alive.current || purged.current.has(el)) return;
     // Typed as void, but Plotly returns a promise, which it rejects for a hidden chart (table view, closed tab).
     (plotly.Plots.resize(el) as unknown as Promise<void> | undefined)?.catch(() => {});
   }, [width]);
@@ -305,7 +338,7 @@ export function PlotlyChart({
   const stops = keyboard?.points;
   useEffect(() => {
     const el = plotRef.current;
-    if (!plotly || !el || phase !== 'ready' || !stops) return;
+    if (!plotly || !el || phase !== 'ready' || !stops || !alive.current || purged.current.has(el)) return;
     const stop = active === null ? undefined : stops[active];
     if (stop) plotly.Fx.hover(el, [{ curveNumber: stop.curve, pointNumber: stop.point }]);
     else plotly.Fx.unhover(el);
@@ -438,7 +471,10 @@ export function PlotlyChart({
                 disabled={phase !== 'ready'}
                 onClick={() => {
                   setActiveRange(label);
-                  if (plotly && plotRef.current) void plotly.relayout(plotRef.current, { 'xaxis.range': range });
+                  const el = plotRef.current;
+                  if (plotly && el && alive.current && !purged.current.has(el)) {
+                    void plotly.relayout(el, { 'xaxis.range': range }).catch(() => {});
+                  }
                 }}
               >
                 {label}

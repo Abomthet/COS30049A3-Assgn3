@@ -440,6 +440,52 @@ describe('loading and failing', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(fakePlotly.draws).toHaveLength(0);
   });
+
+  test('unmounting while a draw is still running waits to purge and throws nothing', async () => {
+    type PlotEl = HTMLElement & { _fullLayout?: { _plots: Record<string, unknown> } };
+    let finishDraw!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      finishDraw = resolve;
+    });
+    let started = false;
+    let drawError: unknown;
+    const purge = vi.mocked(fakePlotly.api.purge).mockImplementation((root) => {
+      delete (root as PlotEl)._fullLayout;
+    });
+    const react = vi.mocked(fakePlotly.api.react);
+    const baseDraw = react.getMockImplementation()!;
+    react.mockImplementation(async (root, data, layout, config) => {
+      const el = root as PlotEl;
+      el._fullLayout = { _plots: {} };
+      started = true;
+      await gate;
+      try {
+        // Real Plotly reads `_fullLayout._plots` on resume; purging mid-draw used to leave `_fullLayout` undefined.
+        void el._fullLayout!._plots;
+      } catch (err) {
+        drawError = err;
+        throw err;
+      }
+      return baseDraw(root, data, layout, config);
+    });
+
+    const { rerender, unmount } = render(chart());
+    await waitFor(() => expect(started).toBe(true));
+    // Queue a second redraw before leaving the page, then unmount while the first `react` is still pending.
+    rerender(chart({ figure: ({ palette }) => ({ ...figure({ palette }), data: [{ type: 'bar', x: ['2026-09-03'], y: [9] }] }) }));
+    expect(() => unmount()).not.toThrow();
+    expect(purge).not.toHaveBeenCalled();
+
+    await expect(
+      act(async () => {
+        finishDraw();
+        await gate;
+      }),
+    ).resolves.not.toThrow();
+    await waitFor(() => expect(purge).toHaveBeenCalledTimes(1));
+    expect(drawError).toBeUndefined();
+    expect(react).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('click-through, touch and keyboard', () => {
