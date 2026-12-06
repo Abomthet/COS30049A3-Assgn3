@@ -4,7 +4,7 @@ The front end is a single-page React application in TypeScript with eight views:
 overview, with Overview, Transactions and What-if tabs; V3 one day's transactions beside the open transaction; V4 the
 what-if lab; V5 models and limits; V6 the watchlist; V7 about and help; and V8, the optional live-lookup dialog. A hash router gives every screen and state
 its own URL, so the back button works and links can be shared. The
-chart library and the watchlist load only when first needed, so the first screen needs about 148~kB of compressed JavaScript (budget 150~kB).
+chart library and the watchlist load only when first needed, so the first screen needs about 151~kB of compressed JavaScript, just over our 150~kB budget.
 
 \subsection{Sending data to the back end and retrieving predictions}
 Every request goes through one Axios instance (Axios n.d.) made in one small module. It fixes the base address
