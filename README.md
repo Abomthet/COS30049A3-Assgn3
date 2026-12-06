@@ -4,15 +4,15 @@ COS30049, Assignment 3. A web application that shows, for a Bitcoin address, whi
 unusual for **that address's own history**: a React front end over a FastAPI service that wraps Assignment 2's
 `Predictor` (nine scoring methods over a frozen snapshot of 28 addresses, 22 October 2026). A flag means
 *unusual compared with the address's usual activity* and nothing more: the application never says why an
-address behaves as it does, and every flagged item carries the line "Unusual activity requires investigation;
-it does not indicate wrongdoing." You can open an address, see its day-by-day activity, list and filter its
+address behaves as it does, and every flagged item carries the line "Flagged as unusual for this address, not proof of
+wrongdoing." You can open an address, see its day-by-day activity, list and filter its
 transactions, read the plain-language reasons for one transaction, try a what-if amount, compare the methods
 and export what the table shows.
 
 ![An address's day-by-day activity, with the unusual days marked](docs/screenshots/05-timeline.png)
 
-> **Tested on** macOS (Apple silicon) with Python 3.11 and Node 24. The Windows steps follow the same route and are
-> checked on Windows 11 before submission.
+> **Tested on** macOS (Apple silicon) with Python 3.11 and Node 24. The steps were checked on macOS; the Windows
+> steps follow the same route and have not been run.
 
 Contents: [Folders](#what-is-in-the-repository) · [What you need](#what-you-need) · [Back end](#1-start-the-back-end) ·
 [Front end](#2-start-the-front-end) · [Check it works](#3-check-it-works) · [Tour](#4-a-two-minute-tour) ·
@@ -357,7 +357,7 @@ the parity grids and the handful of tests that each take over a second. `PARITY_
 Front end, from `frontend/` (Node 22 or later):
 
 ```bash
-npm test                  # Vitest: no back end needed (the mock answers); 657 tests in 36 files, about 15 seconds
+npm test                  # Vitest: no back end needed (the mock answers); 834 tests in 50 files, about 15 seconds
 npm run typecheck         # TypeScript, no output
 npm run build             # type-checks, then builds into dist/
 npm run screenshots       # needs both servers running; writes ../docs/screenshots/ and fails on sideways scrolling
