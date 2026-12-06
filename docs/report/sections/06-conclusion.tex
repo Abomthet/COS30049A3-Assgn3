@@ -4,12 +4,12 @@ For each of the 28 snapshot addresses (7,966 transactions) the Explorer shows ac
 marks the days and transactions that are unusual \emph{for that address}, with the reason in plain words. The practical
 insight is where to look first and why. For the running example, address \code{1Bbcsfxj...}, 3 of its 377 transactions are
 flagged (367 were scored), on 3 days, each with a plain-word reason, so an analyst starts with 3 transactions instead of 377. The what-if lab shows what would be flagged if an
-amount, direction or time changed. The 20 documented endpoints serve Assignment~2's frozen models, unchanged. Appendix~\ref{app:testing} summarises the testing.
+amount, direction or time changed. The 20 documented endpoints (Assignment~1 planned five) serve Assignment~2's frozen models, unchanged. Appendix~\ref{app:testing} summarises the testing.
 
 \textbf{Limitations.} (1)~Each address is compared only with itself, so an address or transaction with too little
 earlier history cannot be scored and the API answers 422. (2)~The methods are unsupervised and the data has no
 ground-truth labels, so a score is a statistical statement, not a finding about the people behind the address
-(Chandola, Banerjee and Kumar 2009); this is why every flag and export row carries the limitation line (Section~\ref{sec:introduction}). (3)~The snapshot is
+(Bl\'azquez-Garc\'ia et al.\ 2022); this is why every flag and export row carries the limitation line (Section~\ref{sec:introduction}). (3)~The snapshot is
 fixed (22 October 2026). (4)~The watchlist is one SQLite file (SQLite n.d.) on
 the user's machine, with no accounts. (5)~The optional Assistant needs 610~MB of separate weights; without them, explanations come from 677 prepared answers, otherwise the template.
 
